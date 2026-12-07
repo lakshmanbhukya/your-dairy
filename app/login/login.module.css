@@ -1,0 +1,94 @@
+.page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: var(--background, #faf9f8);
+  color: var(--foreground, #20221f);
+}
+
+.card {
+  width: min(100%, 420px);
+  padding: clamp(20px, 5vw, 36px);
+  border: 1px solid var(--border, #e2e2de);
+  border-radius: 12px;
+  background: var(--card, #fcfbfa);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  font-family: var(--font-lora), Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.brand span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent, #e7ebdf);
+  color: var(--accent-foreground, #34432b);
+}
+
+.card h1 {
+  margin: 0 0 20px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.form label {
+  font-weight: 550;
+}
+
+.form input,
+.form button {
+  min-height: 42px;
+  border: 1px solid var(--border, #e2e2de);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.form input {
+  margin-bottom: 8px;
+  background: var(--background, #faf9f8);
+}
+
+.form button {
+  border-color: transparent;
+  background: var(--primary, #647650);
+  color: var(--primary-foreground, #fff);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.form button:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.form :is(input, button):focus-visible {
+  outline: 2px solid var(--ring, #647650);
+  outline-offset: 2px;
+}
+
+.error {
+  color: var(--destructive, #a33833);
+}
+
+.setup {
+  color: var(--muted-foreground, #656b63);
+  font-size: 14px;
+  line-height: 1.6;
+}

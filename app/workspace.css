@@ -1,0 +1,163 @@
+.writing-surface {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--background);
+}
+
+.diary-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.editor-toolbar, .editor-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem;
+  padding: .55rem clamp(.75rem, 2vw, 1.5rem);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.editor-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: .45rem;
+  color: var(--muted-foreground);
+}
+.editor-toolbar button:hover, .editor-toolbar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.editor-toolbar button:disabled { opacity: .45; }
+.toolbar-spacer { flex: 1; }
+.editor-paper { flex: 1; min-height: 0; overflow-y: auto; }
+.editor-page { width: min(100%, 54rem); margin: 0 auto; padding: clamp(1.2rem, 5vw, 4.5rem); }
+.entry-title, .entry-date {
+  display: block;
+  background: transparent;
+  border: 0;
+  color: var(--foreground);
+}
+.entry-title {
+  width: 100%;
+  margin-bottom: .55rem;
+  font-family: var(--font-lora), Georgia, serif;
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  line-height: 1.25;
+  font-weight: 600;
+}
+.entry-title::placeholder { color: var(--muted-foreground); }
+.entry-date { font-size: .9rem; color: var(--muted-foreground); }
+.entry-content { margin-top: 1.7rem; }
+.diary-prose {
+  min-height: min(45vh, 28rem);
+  font: 1.12rem/1.75 var(--font-lora), Georgia, serif;
+  overflow-wrap: anywhere;
+}
+.diary-prose > * + * { margin-top: .9em; }
+.diary-prose h1, .diary-prose h2, .diary-prose h3 { font-weight: 600; line-height: 1.35; }
+.diary-prose h1 { font-size: 1.65em; }
+.diary-prose h2 { font-size: 1.4em; }
+.diary-prose h3 { font-size: 1.2em; }
+.diary-prose ul, .diary-prose ol { padding-left: 1.4em; }
+.diary-prose ul { list-style: disc; }
+.diary-prose ol { list-style: decimal; }
+.diary-prose blockquote { border-left: 3px solid var(--primary); padding-left: 1em; }
+.diary-prose a { color: var(--primary); text-decoration: underline; }
+.diary-prose pre { padding: 1rem; background: var(--surface); border-radius: .5rem; white-space: pre-wrap; }
+.diary-prose hr { border: 0; border-top: 1px solid var(--border); }
+.editor-footer {
+  min-height: 2.65rem;
+  gap: .5rem .95rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+  color: var(--muted-foreground);
+  font-size: .8rem;
+}
+.editor-footer [role="status"] { margin-left: auto; }
+.editor-footer button { color: var(--primary); text-decoration: underline; font-weight: 600; }
+.diary-empty {
+  flex: 1;
+  min-height: 15rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .85rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+.diary-empty svg, .diary-empty p, .workspace-hint { color: var(--muted-foreground); }
+.diary-empty h1, .wallpaper-settings h1 {
+  font: 600 2rem/1.25 var(--font-lora), Georgia, serif;
+}
+.workspace-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.35rem;
+  padding: .4rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: .875rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+.workspace-button:hover { background: var(--accent); }
+.workspace-button.primary { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.workspace-button.destructive { background: var(--destructive); color: white; border-color: var(--destructive); }
+.workspace-button:disabled { opacity: .6; cursor: default; }
+.workspace-message {
+  margin: .6rem 1rem;
+  font-size: .875rem;
+  color: var(--destructive);
+}
+.workspace-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1.4rem;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--foreground);
+}
+.workspace-dialog::backdrop { background: rgb(20 25 20 / 36%); }
+.workspace-dialog h2, .wallpaper-settings h2 { font-weight: 650; }
+.workspace-dialog p { margin: .55rem 0 1.1rem; color: var(--muted-foreground); }
+.workspace-dialog form, .workspace-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.workspace-dialog form { justify-content: flex-end; }
+.link-field { width: 100%; display: grid; gap: .3rem; margin-top: .75rem; }
+.link-field input { border: 1px solid var(--border); border-radius: .45rem; padding: .4rem .6rem; }
+.wallpaper-settings {
+  width: min(100%, 47rem);
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vw, 3.25rem);
+  display: grid;
+  gap: 1rem;
+}
+.wallpaper-preview {
+  min-height: 9rem;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background-color: var(--background);
+  font: 1.25rem var(--font-lora), Georgia, serif;
+}
+.wallpaper-settings fieldset { display: grid; gap: .8rem; min-width: 0; }
+.wallpaper-settings label { display: grid; gap: .3rem; font-size: .875rem; }
+.wallpaper-settings input[type="file"] { max-width: 100%; }
+.wallpaper-settings input[type="range"] { width: 100%; accent-color: var(--primary); }
+.wallpaper-overlay { display: flex; justify-content: space-between; gap: .5rem; }
+.wallpaper-settings select {
+  padding: .45rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: .45rem;
+  background: var(--surface);
+  text-transform: capitalize;
+}
+.wallpaper-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.workspace-hint { font-size: .8rem; }
+.wallpaper-settings [role="alert"] { color: var(--destructive); }

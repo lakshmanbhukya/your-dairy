@@ -1,0 +1,429 @@
+@import "tailwindcss";
+
+:root {
+  --background: #faf9f8;
+  --sidebar: #f5f4f2;
+  --surface: #fcfbfa;
+  --foreground: #20221f;
+  --editor-foreground: #22211f;
+  --muted-foreground: #656b63;
+  --border: #e2e2de;
+  --primary: #647650;
+  --primary-foreground: #fff;
+  --accent: #e7ebdd;
+  --accent-foreground: #34432b;
+  --ring: #647650;
+  --destructive: #b33a3a;
+  --radius: 10px;
+  --font-geist: "Geist Variable";
+  --font-lora: "Lora Variable";
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist, "Geist"), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+button:not(:disabled), a[href], select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.ui-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.ui-button:disabled {
+  opacity: 0.6;
+}
+
+.ui-button--primary {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.ui-button--primary:hover:not(:disabled) {
+  background: #556445;
+}
+
+.ui-button--outline {
+  border-color: var(--border);
+  background: var(--surface);
+}
+
+.ui-button--outline:hover:not(:disabled), .ui-button--ghost:hover:not(:disabled) {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.ui-button--icon {
+  width: 40px;
+  padding: 0;
+}
+
+.diary-shell {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.diary-desktop-panels {
+  display: grid;
+  grid-template-columns: clamp(200px, 17vw, 246px) clamp(246px, 21vw, 310px);
+  flex: none;
+  min-height: 0;
+}
+
+.diary-desktop-panels[hidden] {
+  display: none;
+}
+
+.diary-sidebar {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 24px 18px 16px;
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
+}
+
+.diary-brand {
+  display: flex;
+  min-width: 0;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.diary-brand-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-family: var(--font-lora, "Lora"), Georgia, serif;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.diary-brand-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 9px;
+  color: #526840;
+  background: #e4e9da;
+}
+
+.diary-collapse {
+  width: 32px;
+  min-height: 36px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--accent-foreground);
+}
+
+.diary-new-entry {
+  margin-top: 28px;
+}
+
+.diary-nav {
+  display: grid;
+  gap: 4px;
+  margin-top: 20px;
+  margin-bottom: 16px;
+}
+
+.diary-nav a, .diary-sign-out {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.diary-nav a:hover, .diary-nav a[aria-current="page"] {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.diary-nav a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.diary-sign-out {
+  margin-top: auto;
+  color: var(--muted-foreground);
+}
+
+.diary-entries {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  padding: 24px 16px 12px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.diary-search {
+  display: flex;
+  min-height: 42px;
+  flex: none;
+  align-items: stretch;
+  margin-bottom: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+}
+
+.diary-search:focus-within {
+  border-color: var(--ring);
+}
+
+.diary-search button, .diary-search a {
+  display: grid;
+  width: 36px;
+  flex: none;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+
+.diary-search button:hover, .diary-search a:hover {
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.diary-search input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 8px;
+  border-radius: 4px;
+}
+
+.diary-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.diary-search input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.diary-entry-list {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  margin: -3px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  list-style: none;
+}
+
+.diary-entry-list li {
+  flex: none;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.diary-entry-list a {
+  display: grid;
+  gap: 1px;
+  padding: 9px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.diary-entry-list a:hover {
+  background: var(--sidebar);
+}
+
+.diary-entry-list a[aria-current="page"] {
+  border-left-color: var(--primary);
+  color: var(--accent-foreground);
+  background: var(--accent);
+}
+
+.diary-entry-title, .diary-entry-preview {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diary-entry-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.diary-entry-list time, .diary-entry-preview {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.diary-list-empty {
+  padding: 12px 6px;
+  color: var(--muted-foreground);
+}
+
+.diary-pagination {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.diary-pagination a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--accent-foreground);
+}
+
+.diary-pagination a:hover {
+  background: var(--accent);
+}
+
+.diary-workspace {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.diary-workspace-tools {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 0;
+}
+
+.diary-shell[data-focus-mode="true"] .diary-workspace-tools {
+  display: flex;
+}
+
+.diary-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(360px, 90vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--foreground);
+  background: var(--surface);
+}
+
+.diary-drawer::backdrop {
+  background: rgb(32 34 31 / 42%);
+}
+
+.diary-drawer-content {
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.diary-drawer .diary-sidebar {
+  overflow: visible;
+  padding: 16px;
+  border-right: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.diary-drawer .diary-entries {
+  padding: 16px;
+  border-right: 0;
+}
+
+.diary-drawer .diary-new-entry, .diary-drawer .diary-nav {
+  margin-top: 12px;
+}
+
+.diary-drawer .diary-nav {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 860px) {
+  .diary-desktop-panels {
+    display: none;
+  }
+
+  .diary-workspace-tools {
+    display: flex;
+  }
+}
+
+@media (max-height: 520px) {
+  .diary-drawer {
+    overflow-y: auto;
+  }
+
+  .diary-drawer-content {
+    height: auto;
+    min-height: 100%;
+    grid-template-rows: auto minmax(160px, 1fr);
+  }
+}

@@ -1,0 +1,29 @@
+import { expect, it } from "vitest";
+import { emptyDocument, literalSearch, localDiaryDate, parseDocument } from "@/lib/entry-validation";
+import { wallpaperExtension, wallpaperOptions } from "@/lib/wallpaper";
+
+it("validates the editor document and extracts only its plain text", () => {
+  expect(parseDocument(emptyDocument).text).toBe("");
+  const content = { type: "doc", content: [
+    { type: "paragraph", content: [{ type: "text", text: "First line" }] },
+    { type: "paragraph", content: [{ type: "text", text: "Second line" }] },
+  ] };
+  expect(parseDocument(content).text).toBe("First line\nSecond line");
+  expect(() => parseDocument({ type: "image" })).toThrow();
+  const linked = structuredClone(content);
+  Object.assign(linked.content[0].content[0], { marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] });
+  expect(() => parseDocument(linked)).toThrow("Invalid link");
+});
+
+it("uses the local diary date and escapes literal search operators", () => {
+  expect(localDiaryDate(new Date(2026, 0, 2, 23, 55))).toBe("2026-01-02");
+  expect(JSON.parse(literalSearch('50%_off*,"now"'))).toBe('***=50%_off*,"now"');
+});
+
+it("matches wallpaper bytes to declared type and constrains preferences", () => {
+  const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
+  expect(wallpaperExtension("image/png", png)).toBe("png");
+  expect(wallpaperExtension("image/jpeg", png)).toBeNull();
+  expect(wallpaperOptions.safeParse({ overlay: 80, position: "top", fit: "cover" }).success).toBe(true);
+  expect(wallpaperOptions.safeParse({ overlay: 101, position: "top", fit: "cover" }).success).toBe(false);
+});
