@@ -50,9 +50,32 @@ The production-build browser suite and two-account access checks passed locally.
 
 **Pass when** an invited user can write, reload, export, and sign out successfully, data isolation passes, and the handoff includes verification results, screenshots, and a documented recovery procedure.
 
+## Notebook appearance and Trash
+
+The owner approved the quick appearance picker, four bundled wallpapers, and Trash on December 9, 2026.
+
+- The pencil opens a live desktop panel or mobile bottom sheet for wallpaper, paper texture, and overlay. Apply saves across devices. Escape and Cancel revert previews. Settings retains private uploads and fit and position controls.
+- Move to Trash finishes a pending save, checks the entry revision, and offers Undo for 10 seconds. Trashed entries stay in Trash until restored or permanently deleted with confirmation. Active lists, search, and editor URLs exclude them. The version 1 JSON backup includes an additive `deleted_at` field.
+- Apply `20261209090000_entry_trash.sql` before deploying this version. The migration adds a nullable timestamp and a partial index for the Trash listing. Existing entries start active.
+
+Built-in ImageGen created the WebP presets in [public/wallpapers](public/wallpapers). The shared prompt asked for a full-bleed horizontal 3:2 notebook wallpaper, a low-contrast central 55% and upper writing area, painterly realism, fine natural grain, a restrained palette, a usable portrait crop, and no text, watermarks, UI, or framing borders.
+
+- **Pressed Ferns** uses pale ivory handmade paper with detailed pressed fern specimens confined to the corners.
+- **Monsoon Hills** uses pale celadon mist over terraced green hills, with the horizon and hill contours in the bottom quarter and a spare upper sky.
+- **Rain on the Window** uses a pale slate-blue misted window with delicate raindrops and muted city bokeh near the left and bottom edges.
+- **Quiet Library** uses soft warm parchment light in the center and out-of-focus walnut shelves and a small amber lamp along the sides.
+
+### Local verification
+
+- `npm.cmd run lint`, `npm.cmd run typecheck`, and `npm.cmd test` passed. Vitest passed all 8 tests.
+- `node --env-file=.env.local --env-file=.env.development.local node_modules/next/dist/bin/next build` passed.
+- `node --env-file=.env.local --env-file=.env.development.local node_modules/@playwright/test/cli.js test --output=test-results/appearance-trash-verified` passed all four tests with `PLAYWRIGHT_CHANNEL=msedge` and `DIARY_TEST_PORT=3197`. The browser runs covered desktop and mobile appearance previews, private wallpapers, Trash, Undo, restore, permanent deletion, an interrupted save, a stale tab, and JSON export.
+- `node --env-file=.env.local --env-file=.env.development.local e2e/clerk-smoke.mjs` passed with `CLERK_SMOKE_DATA=1` and `DIARY_TEST_PORT=3193`. It verified owner, non-owner, and signed-out access to diary data and Trash, private wallpaper download, and JSON export.
+- The Trash migration is applied and listed on the isolated Supabase stack on port 55322. `supabase db advisors --workdir test-results/diary-trash-stack --local --type security --fail-on error` reported no issues.
+
 ## After the invite-only release
 
-Prioritize **Trash and restore**, then **import from the diary’s own JSON export**. Use feedback to decide whether to add offline drafts, tags, or calendar navigation. Keep public sharing, AI, streaks, and collaboration outside the initial roadmap.
+Prioritize **import from the diary’s own JSON export**. Use feedback to decide whether to add offline drafts, tags, or calendar navigation. Keep public sharing, AI, streaks, and collaboration outside the initial roadmap.
 
 ## References
 
