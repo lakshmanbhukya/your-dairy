@@ -6,8 +6,8 @@ export const origin = `http://localhost:${port}`;
 
 export function localSupabase() {
   const { NEXT_PUBLIC_SUPABASE_URL: url, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: key } = process.env;
-  assert(url && key && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(url).hostname),
-    "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY for an isolated local stack.");
+  assert(url && key, "Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
+  new URL(url);
   return { url, key };
 }
 

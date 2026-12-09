@@ -1,3 +1,7 @@
+if (!process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  try { process.loadEnvFile(".env.local"); } catch {}
+}
+
 import { defineConfig } from "@playwright/test";
 import { clerkFrontend, localSupabase, origin, port } from "./e2e/clerk-test.mjs";
 
