@@ -3,7 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, useEditorState, type JSONContent } from "@tiptap/react";
-import { Bold, Code, Heading2, Italic, Link, List, ListOrdered, Quote, Redo2, Trash2, Underline, Undo2 } from "lucide-react";
+import { Bold, Code, Ellipsis, Eraser, Italic, Link, List, ListOrdered, Minus, Quote, Redo2, Strikethrough, Trash2, Underline, Undo2 } from "lucide-react";
 import { saveEntry, deleteEntry } from "@/app/actions/entries";
 import { diaryExtensions } from "./editor-extensions";
 import { createAutosave, type SaveStatus } from "@/lib/autosave";
@@ -40,10 +40,16 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
   const [actionError, setActionError] = useState("");
   const [link, setLink] = useState("");
   const [linkError, setLinkError] = useState(false);
+  const [formatOpen, setFormatOpen] = useState(false);
+  const [navigationBlocked, setNavigationBlocked] = useState(false);
+  const formatButton = useRef<HTMLButtonElement>(null);
   const draft = useRef<Draft>({ title, date, content: recovered?.draft.content ?? entry.content });
   const [autosave] = useState(() => createAutosave<Draft>(
     recovered?.revision ?? entry.revision,
-    (next, revision) => saveEntry({ ...next, id: entry.id, revision }).then((result) => {
+    // ProseMirror's attribute objects can have null prototypes, which Server Actions cannot serialize.
+    (next, revision) => saveEntry({
+      ...next, content: structuredClone(next.content), id: entry.id, revision,
+    }).then((result) => {
       if ("revision" in result && typeof result.revision === "number") {
         const pending = pendingDrafts.get(entry.id);
         if (pending?.draft === next) pendingDrafts.delete(entry.id);
@@ -53,10 +59,15 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
       if (result.conflict) return { conflict: true };
       return { error: result.error ?? "The entry could not be saved." };
     }),
-    setStatus,
+    (nextStatus) => {
+      setStatus(nextStatus);
+      if (nextStatus.kind === "saved") setNavigationBlocked(false);
+    },
   ));
   const dialog = useRef<HTMLDialogElement>(null);
   const linkDialog = useRef<HTMLDialogElement>(null);
+  const reloadDialog = useRef<HTMLDialogElement>(null);
+  const entryMenu = useRef<HTMLDetailsElement>(null);
 
   function stage(updates: Partial<Draft>) {
     draft.current = { ...draft.current, ...updates };
@@ -75,10 +86,12 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
   });
   const editorState = useEditorState({
     editor,
-    selector: ({ editor }) => ({
+    // The editor is available before its first transaction updates the hook's snapshot.
+    selector: () => ({
       words: editor?.getText().trim().split(/\s+/).filter(Boolean).length ?? 0,
       bold: editor?.isActive("bold"), italic: editor?.isActive("italic"),
-      underline: editor?.isActive("underline"), heading: editor?.isActive("heading", { level: 2 }),
+      underline: editor?.isActive("underline"), strike: editor?.isActive("strike"),
+      heading: editor?.isActive("heading") ? Number(editor.getAttributes("heading").level) : 0,
       bullet: editor?.isActive("bulletList"), ordered: editor?.isActive("orderedList"),
       quote: editor?.isActive("blockquote"), code: editor?.isActive("code"),
       link: editor?.isActive("link"),
@@ -86,7 +99,13 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     }),
   });
 
-  useImperativeHandle(ref, () => ({ flush: () => autosave.dirty() ? autosave.flush() : Promise.resolve(true) }), [autosave]);
+  useImperativeHandle(ref, () => ({
+    async flush() {
+      const saved = !autosave.dirty() || await autosave.flush();
+      setNavigationBlocked(!saved);
+      return saved;
+    },
+  }), [autosave]);
   useEffect(() => {
     if (recovered) autosave.stage(recovered.draft);
   }, [autosave, recovered]);
@@ -98,9 +117,9 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
 
   useEffect(() => {
     function keyboardSave(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (autosave.dirty()) void autosave.flush();
+        if (!event.repeat && autosave.dirty()) void autosave.flush();
       }
     }
     window.addEventListener("keydown", keyboardSave);
@@ -111,7 +130,8 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
   }, [autosave]);
 
   const locked = deleting || navigationPending;
-  useEffect(() => { editor?.setEditable(!locked); }, [editor, locked]);
+  // Changing editability must not stage an autosave or advance the entry revision.
+  useEffect(() => { editor?.setEditable(!locked, false); }, [editor, locked]);
 
   async function remove() {
     setDeleting(true);
@@ -145,31 +165,85 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
   const statusText = status.kind === "error" ? status.message : {
     saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", conflict: "The saved version changed while you were editing.",
   }[status.kind];
+  const needsRecovery = status.kind === "error" || status.kind === "conflict";
 
   return (
     <article className="diary-editor" aria-label="Writing workspace">
-      <fieldset className="editor-toolbar" aria-label="Text formatting" disabled={locked}>
-        <Tool label="Undo" icon={Undo2} disabled={!editorState?.undo} run={() => editor?.chain().focus().undo().run()} />
-        <Tool label="Redo" icon={Redo2} disabled={!editorState?.redo} run={() => editor?.chain().focus().redo().run()} />
-        <Tool label="Bold" icon={Bold} pressed={editorState?.bold} run={() => editor?.chain().focus().toggleBold().run()} />
-        <Tool label="Italic" icon={Italic} pressed={editorState?.italic} run={() => editor?.chain().focus().toggleItalic().run()} />
-        <Tool label="Underline" icon={Underline} pressed={editorState?.underline} run={() => editor?.chain().focus().toggleUnderline().run()} />
-        <Tool label="Heading" icon={Heading2} pressed={editorState?.heading} run={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()} />
-        <Tool label="Bulleted list" icon={List} pressed={editorState?.bullet} run={() => editor?.chain().focus().toggleBulletList().run()} />
-        <Tool label="Numbered list" icon={ListOrdered} pressed={editorState?.ordered} run={() => editor?.chain().focus().toggleOrderedList().run()} />
-        <Tool label="Quote" icon={Quote} pressed={editorState?.quote} run={() => editor?.chain().focus().toggleBlockquote().run()} />
-        <Tool label="Inline code" icon={Code} pressed={editorState?.code} run={() => editor?.chain().focus().toggleCode().run()} />
-        <Tool label="Link" icon={Link} pressed={editorState?.link} run={() => {
-          setLink(editor?.getAttributes("link").href ?? "");
-          setLinkError(false);
-          linkDialog.current?.showModal();
-        }} />
-        <span className="toolbar-spacer" />
-        <Tool label="Delete entry" icon={Trash2} disabled={deleting} run={() => dialog.current?.showModal()} />
-      </fieldset>
+      <div className="editor-toolbar">
+        <fieldset className="editor-formatting" aria-label="Text formatting" disabled={locked || !editor}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || !formatOpen || !formatButton.current?.getClientRects().length) return;
+            event.preventDefault();
+            setFormatOpen(false);
+            formatButton.current.focus();
+          }}>
+          <div className="editor-tool-group" role="group" aria-label="Basic formatting">
+            <Tool label="Bold" icon={Bold} pressed={editorState?.bold} run={() => editor?.chain().focus().toggleBold().run()} />
+            <Tool label="Italic" icon={Italic} pressed={editorState?.italic} run={() => editor?.chain().focus().toggleItalic().run()} />
+            <Tool label="Undo" icon={Undo2} disabled={!editorState?.undo} run={() => editor?.chain().focus().undo().run()} />
+          </div>
+          <button ref={formatButton} type="button" className="workspace-button editor-format-toggle"
+            aria-expanded={formatOpen} aria-controls="entry-format-options" onClick={() => setFormatOpen(!formatOpen)}>
+            Format
+          </button>
+          <div id="entry-format-options" className="editor-format-options" data-expanded={formatOpen}>
+            <select aria-label="Paragraph style" value={editorState?.heading ?? 0} onChange={(event) => {
+              const level = Number(event.target.value) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
+              const commands = editor?.chain().focus();
+              if (level) commands?.setHeading({ level }).run();
+              else commands?.setParagraph().run();
+            }}>
+              <option value={0}>Paragraph</option>
+              {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>Heading {level}</option>)}
+            </select>
+            <div className="editor-tool-group" role="group" aria-label="Inline formatting">
+              <Tool label="Underline" icon={Underline} pressed={editorState?.underline} run={() => editor?.chain().focus().toggleUnderline().run()} />
+              <Tool label="Strikethrough" icon={Strikethrough} pressed={editorState?.strike} run={() => editor?.chain().focus().toggleStrike().run()} />
+              <Tool label="Inline code" icon={Code} pressed={editorState?.code} run={() => editor?.chain().focus().toggleCode().run()} />
+              <Tool label="Link" icon={Link} pressed={editorState?.link} run={() => {
+                setLink(editor?.getAttributes("link").href ?? "");
+                setLinkError(false);
+                linkDialog.current?.showModal();
+              }} />
+            </div>
+            <div className="editor-tool-group" role="group" aria-label="Lists and blocks">
+              <Tool label="Bulleted list" icon={List} pressed={editorState?.bullet} run={() => editor?.chain().focus().toggleBulletList().run()} />
+              <Tool label="Numbered list" icon={ListOrdered} pressed={editorState?.ordered} run={() => editor?.chain().focus().toggleOrderedList().run()} />
+              <Tool label="Quote" icon={Quote} pressed={editorState?.quote} run={() => editor?.chain().focus().toggleBlockquote().run()} />
+              <Tool label="Insert divider" icon={Minus} run={() => editor?.chain().focus().setHorizontalRule().run()} />
+            </div>
+            <div className="editor-tool-group" role="group" aria-label="Editing">
+              <Tool label="Redo" icon={Redo2} disabled={!editorState?.redo} run={() => editor?.chain().focus().redo().run()} />
+              <Tool label="Clear formatting" icon={Eraser} run={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()} />
+            </div>
+          </div>
+        </fieldset>
+        <details className="editor-entry-menu" ref={entryMenu} onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        }} onKeyDown={(event) => {
+          if (event.key === "Escape" && event.currentTarget.open) {
+            event.preventDefault();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }
+        }}>
+          <summary title="Entry menu">
+            <Ellipsis size={20} aria-hidden="true" /><span className="sr-only">Entry menu</span>
+          </summary>
+          <div>
+            <button type="button" disabled={locked} onClick={() => {
+              if (entryMenu.current) {
+                entryMenu.current.open = false;
+                entryMenu.current.querySelector("summary")?.focus();
+              }
+              dialog.current?.showModal();
+            }}><Trash2 size={16} aria-hidden="true" /> Delete entry</button>
+          </div>
+        </details>
+      </div>
       <div className="editor-paper">
         <div className="editor-page">
-          <input className="entry-title" aria-label="Entry title" placeholder="Untitled entry"
+          <input id="diary-entry-title" className="entry-title" aria-label="Entry title" placeholder="Untitled entry"
             value={title} maxLength={200} disabled={locked} onChange={(event) => {
               setTitle(event.target.value);
               stage({ title: event.target.value });
@@ -182,13 +256,22 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
           <EditorContent editor={editor} className="entry-content" />
         </div>
       </div>
-      <footer className="editor-footer">
-        <span>{editorState?.words ?? 0} words</span>
-        <span role="status">{statusText}</span>
-        {status.kind === "error" && <button onClick={() => void autosave.flush()}>Retry</button>}
-        {(status.kind === "error" || status.kind === "conflict") &&
-          <button onClick={downloadDraft}>Download draft</button>}
-        {status.kind === "conflict" && <button onClick={() => window.location.reload()}>Reload entry</button>}
+      <footer className="editor-footer" data-recovery={needsRecovery}>
+        <span className="editor-footer-word-count">{editorState?.words ?? 0} words</span>
+        <div className="editor-save-status">
+          <span role="status">{statusText}</span>
+          {needsRecovery && navigationBlocked &&
+            <p role="alert">Resolve the unsaved changes before leaving this entry.</p>}
+        </div>
+        <div className="editor-save-actions">
+          {(status.kind === "dirty" || status.kind === "error") && <button type="button" onClick={() => void autosave.flush()}
+            disabled={locked}
+            aria-keyshortcuts="Control+S Meta+S">{status.kind === "error" ? "Retry" : "Save now"}</button>}
+          {needsRecovery &&
+            <button type="button" onClick={downloadDraft}>Download draft</button>}
+          {status.kind === "conflict" &&
+            <button type="button" onClick={() => reloadDialog.current?.showModal()}>Reload saved version</button>}
+        </div>
       </footer>
       {actionError && <p role="alert" className="workspace-message">{actionError}</p>}
       <dialog ref={linkDialog} className="workspace-dialog" aria-labelledby="link-title">
@@ -225,6 +308,18 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
           <button className="workspace-button" value="cancel" autoFocus>Cancel</button>
           <button type="button" className="workspace-button destructive" disabled={deleting}
             onClick={() => void remove()}>Delete entry</button>
+        </form>
+      </dialog>
+      <dialog ref={reloadDialog} className="workspace-dialog" aria-labelledby="reload-title">
+        <h2 id="reload-title">Reload the saved version?</h2>
+        <p>Download a copy of your draft before discarding it and reloading.</p>
+        <form method="dialog">
+          <button className="workspace-button" autoFocus>Cancel</button>
+          <button className="workspace-button" type="button" onClick={downloadDraft}>Download draft</button>
+          <button className="workspace-button destructive" type="button" onClick={() => {
+            pendingDrafts.delete(entry.id);
+            window.location.reload();
+          }}>Discard draft and reload</button>
         </form>
       </dialog>
     </article>

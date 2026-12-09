@@ -22,6 +22,8 @@ interface WorkspaceProps {
   settings?: boolean;
 }
 
+let newlyCreatedEntryId: string | undefined;
+
 export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: WorkspaceProps) {
   const { signOut } = useClerk();
   const router = useRouter();
@@ -31,6 +33,14 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
   const [working, setWorking] = useState(false);
   const [transition, startTransition] = useTransition();
   const [message, setMessage] = useState("");
+  const emptyDiary = !settings && !entry && !list.entries.length && !list.query && !list.previousPage;
+
+  useEffect(() => {
+    if (entry && entry.id === newlyCreatedEntryId && !working && !transition) {
+      newlyCreatedEntryId = undefined;
+      document.getElementById("diary-entry-title")?.focus();
+    }
+  }, [entry, working, transition]);
 
   useEffect(() => {
     function warn(event: BeforeUnloadEvent) {
@@ -63,10 +73,7 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
     setWorking(true);
     setMessage("");
     try {
-      if (editor.current && !(await editor.current.flush())) {
-        setMessage("Resolve the unsaved changes before leaving this entry.");
-        return;
-      }
+      if (editor.current && !(await editor.current.flush())) return;
       await action();
     } catch {
       setMessage("The request could not be completed. Try again.");
@@ -87,17 +94,18 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
       if (result.error) setMessage(result.error);
       else {
         newEntry.current = null;
+        newlyCreatedEntryId = result.id;
         startTransition(() => router.push(`/entries/${result.id}`));
       }
     });
   }
 
   return (
-    <DiaryShell {...list} activeId={entry?.id} onNavigate={navigate} onCreate={create}
+    <DiaryShell {...list} activeEntry={entry} hideCreate={emptyDiary} onNavigate={navigate} onCreate={create}
       pending={working || transition} onSignOut={() => void afterSave(() => signOut({ redirectUrl: "/login" }))}>
       {message && <p className="workspace-message" role="alert">{message}</p>}
       {settings ? <WallpaperSettings wallpaper={wallpaper} onSaved={() => router.refresh()} /> : (
-        <div className="writing-surface" style={wallpaperStyle(wallpaper)}>
+        <div className="writing-surface" data-wallpaper={Boolean(wallpaper.url)} style={wallpaperStyle(wallpaper)}>
           {entry ? <EntryEditor key={entry.id} entry={entry} ref={editor} navigationPending={working || transition}
             onDeleted={() => {
               const next = list.entries.find((item) => item.id !== entry.id);
@@ -106,11 +114,11 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
             }} /> : (
             <section className="diary-empty">
               <BookOpen size={32} aria-hidden="true" />
-              <h1>{list.entries.length || list.query ? "Choose an entry" : "A quiet place to write"}</h1>
+              <h1>{emptyDiary ? "A quiet place to write" : "Choose an entry"}</h1>
               <p>{list.query ? "Select a matching entry or start a new one." :
-                list.entries.length ? "Open an entry or start a new one." : "Your first entry starts here."}</p>
-              <button type="button" className="workspace-button primary" onClick={create}
-                disabled={working || transition}>New entry</button>
+                emptyDiary ? "Your first entry starts here." : "Open an entry or start a new one."}</p>
+              {emptyDiary && <button type="button" className="workspace-button primary" onClick={create}
+                disabled={working || transition}>New entry</button>}
             </section>
           )}
         </div>

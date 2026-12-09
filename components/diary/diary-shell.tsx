@@ -38,7 +38,7 @@ type EntrySummary = {
 
 type DiaryShellProps = {
   entries: EntrySummary[];
-  activeId?: string;
+  activeEntry?: Pick<EntrySummary, "id" | "title" | "entry_date">;
   query: string;
   page?: number;
   nextPage?: string;
@@ -48,7 +48,7 @@ type DiaryShellProps = {
   onCreate: () => void;
   pending?: boolean;
   onSignOut: () => void;
-  hasEntries?: boolean;
+  hideCreate: boolean;
 };
 
 const focusModeKey = "my-diary-focus-mode";
@@ -86,6 +86,10 @@ const entryDateFormatter = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
+const monthFormatter = new Intl.DateTimeFormat("en", {
+  month: "long", year: "numeric", timeZone: "UTC",
+});
+
 function entryHref(path: string, query: string, page?: number) {
   const params = new URLSearchParams();
   if (query) params.set("q", query);
@@ -95,7 +99,7 @@ function entryHref(path: string, query: string, page?: number) {
 
 export function DiaryShell({
   entries,
-  activeId,
+  activeEntry,
   query,
   page,
   nextPage,
@@ -105,7 +109,7 @@ export function DiaryShell({
   onCreate,
   pending,
   onSignOut,
-  hasEntries,
+  hideCreate,
 }: DiaryShellProps) {
   const pathname = usePathname();
   const settingsActive = pathname === "/settings";
@@ -119,11 +123,28 @@ export function DiaryShell({
     });
   }
   const drawer = useRef<HTMLDialogElement>(null);
+  const sidebar = useRef<HTMLDivElement>(null);
   const revealPanels = useRef<HTMLButtonElement>(null);
   const collapsePanels = useRef<HTMLButtonElement>(null);
   const showDrawer = useRef<HTMLButtonElement>(null);
   const lastSearch = useRef("");
   const focusMode = useSyncExternalStore(subscribeToFocusMode, readFocusMode, () => false);
+  const activeId = activeEntry?.id;
+  const visibleEntries = activeEntry && !entries.some(({ id }) => id === activeEntry.id)
+    ? [...entries, { ...activeEntry, content_text: "" }].sort((a, b) => b.entry_date.localeCompare(a.entry_date))
+    : entries;
+  const months = Map.groupBy(visibleEntries, ({ entry_date }) => entry_date.slice(0, 7));
+  const listMessage = query ? "No entries match your search."
+    : page && page > 1 ? "No entries on this page." : "No entries yet.";
+
+  function revealSelection(panel: HTMLElement | null) {
+    panel?.querySelector('.diary-entry-list a[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }
+
+  useEffect(() => {
+    if (!focusMode) revealSelection(drawer.current?.open ? drawer.current : sidebar.current);
+  }, [activeId, activeEntry?.entry_date, focusMode, page, query]);
 
   const runSearch = useEffectEvent((term: string) => {
     const href = entryHref(pathname, term);
@@ -196,96 +217,109 @@ export function DiaryShell({
     onNavigate(entryHref(settingsActive ? "/entries" : pathname, searchTerm));
   }
 
-  function renderPanels(mobile: boolean) {
-    return (
-      <>
-        <aside className="diary-sidebar" aria-label="Diary navigation">
-          <div className="diary-brand">
-            <Link className="diary-brand-link" href="/entries" prefetch={false} onClick={(event) => followLink(event)}>
-              <span className="diary-brand-icon"><BookOpen size={19} aria-hidden="true" /></span>
-              <span>My Diary</span>
-            </Link>
-            {mobile ? (
-              <Button variant="ghost" size="icon" aria-label="Close diary navigation" onClick={closeDrawer}>
-                <X size={18} aria-hidden="true" />
-              </Button>
-            ) : (
-              <Button
-                ref={collapsePanels}
-                className="diary-collapse"
-                variant="ghost"
-                size="icon"
-                aria-label="Enter focus mode"
-                aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
-                title="Enter focus mode (Ctrl or ⌘ + Shift + F)"
-                onClick={() => toggleFocusMode(true)}
-              >
-                <PanelLeftClose size={18} aria-hidden="true" />
-              </Button>
-            )}
-          </div>
-          <Button
-            className="diary-new-entry"
-            onClick={() => { closeDrawer(); onCreate(); }}
-            disabled={pending}
-          >
-            <Plus size={19} aria-hidden="true" />
-            New entry
-          </Button>
-          <nav className="diary-nav" aria-label="Diary">
-            <Link
-              href="/entries"
-              prefetch={false}
-              aria-current={settingsActive ? undefined : "page"}
-              onClick={(event) => followLink(event)}
-            >
-              <FileText size={18} aria-hidden="true" />
-              All entries
-            </Link>
-            <Link
-              href="/settings"
-              prefetch={false}
-              aria-current={settingsActive ? "page" : undefined}
-              onClick={(event) => followLink(event)}
-            >
-              <Settings size={18} aria-hidden="true" />
-              Settings
-            </Link>
-          </nav>
-          <Button className="diary-sign-out" variant="ghost" onClick={() => { closeDrawer(); onSignOut(); }}>
-            <LogOut size={18} aria-hidden="true" />
-            Sign out
-          </Button>
-        </aside>
+  function clearSearch(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const searchInput = event.currentTarget.closest("aside")?.querySelector<HTMLInputElement>('input[name="q"]');
+    followLink(event, false);
+    searchInput?.focus();
+  }
 
-        <aside className="diary-entries" aria-label="Entry list">
-          <form className="diary-search" action="/entries" onSubmit={searchEntries}>
-            <button className="diary-search-submit" type="submit" aria-label="Search">
-              <Search size={18} aria-hidden="true" />
-            </button>
-            <input
-              aria-label="Search entries"
-              type="search"
-              name="q"
-              value={search.text}
-              onChange={(event) => {
-                lastSearch.current = "";
-                setSearch({ source: query, text: event.currentTarget.value, edited: true });
-              }}
-              placeholder="Search entries…"
-              maxLength={100}
-            />
-            {query && (
-              <Link href={settingsActive ? "/entries" : pathname} prefetch={false} aria-label="Clear search"
-                onClick={(event) => followLink(event, false)}>
-                <X size={16} aria-hidden="true" />
-              </Link>
-            )}
-          </form>
-          {entries.length > 0 ? (
-            <ul className="diary-entry-list">
-              {entries.map((entry) => (
-                <li key={entry.id}>
+  function pageHref(href: string) {
+    return activeId ? href.replace(/^\/entries\?/, `/entries/${activeId}?`) : href;
+  }
+
+  function renderSidebar(mobile: boolean) {
+    return (
+      <aside className="diary-sidebar" aria-label="Diary navigation">
+        <div className="diary-brand">
+          <Link className="diary-brand-link" href="/entries" prefetch={false} onClick={(event) => followLink(event)}>
+            <span className="diary-brand-icon"><BookOpen size={19} aria-hidden="true" /></span>
+            <span>My Diary</span>
+          </Link>
+          {mobile ? (
+            <Button variant="ghost" size="icon" aria-label="Close diary navigation" onClick={closeDrawer}>
+              <X size={18} aria-hidden="true" />
+            </Button>
+          ) : (
+            <Button
+              ref={collapsePanels}
+              className="diary-collapse"
+              variant="ghost"
+              size="icon"
+              aria-label="Enter focus mode"
+              aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
+              title="Enter focus mode (Ctrl or ⌘ + Shift + F)"
+              onClick={() => toggleFocusMode(true)}
+            >
+              <PanelLeftClose size={18} aria-hidden="true" />
+            </Button>
+          )}
+        </div>
+        {!hideCreate && <Button
+          className="diary-new-entry"
+          onClick={() => { closeDrawer(); onCreate(); }}
+          disabled={pending}
+        >
+          <Plus size={19} aria-hidden="true" />
+          New entry
+        </Button>}
+        <nav className="diary-nav" aria-label="Diary">
+          <Link
+            href="/entries"
+            prefetch={false}
+            aria-current={settingsActive ? undefined : "page"}
+            onClick={(event) => followLink(event)}
+          >
+            <FileText size={18} aria-hidden="true" />
+            All entries
+          </Link>
+          <Link
+            href="/settings"
+            prefetch={false}
+            aria-current={settingsActive ? "page" : undefined}
+            onClick={(event) => followLink(event)}
+          >
+            <Settings size={18} aria-hidden="true" />
+            Settings
+          </Link>
+        </nav>
+        <form className="diary-search" action="/entries" onSubmit={searchEntries}>
+          <button className="diary-search-submit" type="submit" aria-label="Search">
+            <Search size={18} aria-hidden="true" />
+          </button>
+          <input
+            aria-label="Search entries"
+            type="search"
+            name="q"
+            value={search.text}
+            onChange={(event) => {
+              lastSearch.current = "";
+              setSearch({ source: query, text: event.currentTarget.value, edited: true });
+            }}
+            placeholder="Search entries…"
+            maxLength={100}
+          />
+          {query && entries.length > 0 && (
+            <Link href={settingsActive ? "/entries" : pathname} prefetch={false} aria-label="Clear search"
+              onClick={clearSearch}>
+              <X size={16} aria-hidden="true" />
+            </Link>
+          )}
+        </form>
+        <div className="diary-entry-list" aria-label="Entry list" role="region">
+          {!entries.length && (query || !activeId || page && page > 1) && (
+            <div className="diary-list-empty">
+              <p role="status">{listMessage}</p>
+              {query && <Link className="workspace-button" href={settingsActive ? "/entries" : pathname}
+                prefetch={false} onClick={clearSearch}>Clear search</Link>}
+            </div>
+          )}
+          {Array.from(months, ([month, monthEntries]) => (
+            <section key={month}>
+              <h2 className="diary-entry-month">{monthFormatter.format(new Date(`${month}-01`))}</h2>
+              <ul>
+                {monthEntries.map((entry) => (
+                  <li key={entry.id}>
                     <Link
                       href={entryHref(`/entries/${entry.id}`, query, page)}
                       prefetch={false}
@@ -298,37 +332,38 @@ export function DiaryShell({
                         <span className="diary-entry-preview">{entry.content_text.trim()}</span>
                       )}
                     </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="diary-list-empty" role="status">
-              {query ? "No entries match your search." : hasEntries ? "No entries on this page." : "No entries yet."}
-            </p>
-          )}
-          {(previousPage || nextPage) && (
-            <nav className="diary-pagination" aria-label="Entry pages">
-              {previousPage && (
-                <Link href={previousPage} prefetch={false} onClick={(event) => followLink(event, false)}>
-                  <ChevronLeft size={16} aria-hidden="true" /> Previous
-                </Link>
-              )}
-              {nextPage && (
-                <Link href={nextPage} prefetch={false} onClick={(event) => followLink(event, false)}>
-                  Next <ChevronRight size={16} aria-hidden="true" />
-                </Link>
-              )}
-            </nav>
-          )}
-        </aside>
-      </>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        {(previousPage || nextPage) && (
+          <nav className="diary-pagination" aria-label="Entry pages">
+            {previousPage && (
+              <Link href={pageHref(previousPage)} prefetch={false} onClick={(event) => followLink(event, false)}>
+                <ChevronLeft size={16} aria-hidden="true" /> Previous
+              </Link>
+            )}
+            {nextPage && (
+              <Link href={pageHref(nextPage)} prefetch={false} onClick={(event) => followLink(event, false)}>
+                Next <ChevronRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+          </nav>
+        )}
+        <Button className="diary-sign-out" variant="ghost" disabled={pending}
+          onClick={() => { closeDrawer(); onSignOut(); }}>
+          <LogOut size={18} aria-hidden="true" /> Sign out
+        </Button>
+      </aside>
     );
   }
 
   return (
     <div className="diary-shell" data-focus-mode={focusMode}>
-      <div className="diary-desktop-panels" hidden={focusMode}>
-        {renderPanels(false)}
+      <div ref={sidebar} className="diary-desktop-sidebar" hidden={focusMode}>
+        {renderSidebar(false)}
       </div>
 
       <main className="diary-workspace">
@@ -339,7 +374,10 @@ export function DiaryShell({
             </Button>
           ) : (
             <>
-              <Button ref={showDrawer} variant="outline" onClick={() => drawer.current?.showModal()}>
+              <Button ref={showDrawer} variant="outline" onClick={() => {
+                drawer.current?.showModal();
+                revealSelection(drawer.current);
+              }}>
                 <PanelLeftOpen size={17} aria-hidden="true" /> Entries
               </Button>
               <Button
@@ -363,7 +401,7 @@ export function DiaryShell({
         aria-label="Diary and entries"
         onClick={(event) => { if (event.target === event.currentTarget) closeDrawer(); }}
       >
-        <div className="diary-drawer-content">{renderPanels(true)}</div>
+        {renderSidebar(true)}
       </dialog>
     </div>
   );
