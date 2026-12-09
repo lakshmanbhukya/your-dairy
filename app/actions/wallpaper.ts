@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getIdentity } from "@/lib/supabase/server";
-import { wallpaperBucket, wallpaperExtension, wallpaperLimit, wallpaperMime, wallpaperOptions } from "@/lib/wallpaper";
+import { isWallpaperSizeAllowed, wallpaperBucket, wallpaperExtension, wallpaperMime, wallpaperOptions } from "@/lib/wallpaper";
 
 const extensions = z.enum(["jpg", "png", "webp"]);
 const objectName = z.templateLiteral([z.uuid(), ".", extensions]);
@@ -50,10 +50,10 @@ export async function saveWallpaper(form: FormData): Promise<{ error?: string; w
       if (error || !file) return { error: "The image upload could not be verified." };
       const header = new Uint8Array(await file.slice(0, 12).arrayBuffer());
       const extension = wallpaperExtension(file.type, header);
-      if (!file.size || file.size > wallpaperLimit || !extension ||
+      if (!isWallpaperSizeAllowed(file.size) || !extension ||
         !path.endsWith(`.${extension}`) || file.type !== wallpaperMime[extension]) {
         await bucket.remove([path]);
-        return { error: "Choose a valid JPEG, PNG, or WebP image up to 5 MiB." };
+        return { error: "Choose a valid JPEG, PNG, or WebP image under 2 MB." };
       }
       uploaded = path;
     }

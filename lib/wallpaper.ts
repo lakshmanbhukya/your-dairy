@@ -1,7 +1,11 @@
 import { z } from "zod";
 
 export const wallpaperBucket = "diary-backgrounds";
-export const wallpaperLimit = 5 * 1024 * 1024;
+const wallpaperLimit = 2_000_000;
+
+export function isWallpaperSizeAllowed(size: number) {
+  return size > 0 && size < wallpaperLimit;
+}
 export const positions = ["center", "top", "bottom"] as const;
 export const fits = ["cover", "contain"] as const;
 export const wallpaperOptions = z.object({

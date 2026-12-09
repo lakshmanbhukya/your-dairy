@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { emptyDocument, literalSearch, localDiaryDate, parseDocument } from "@/lib/entry-validation";
-import { wallpaperExtension, wallpaperOptions } from "@/lib/wallpaper";
+import { isWallpaperSizeAllowed, wallpaperExtension, wallpaperOptions } from "@/lib/wallpaper";
 
 it("validates the editor document and extracts only its plain text", () => {
   expect(parseDocument(emptyDocument).text).toBe("");
@@ -26,4 +26,11 @@ it("matches wallpaper bytes to declared type and constrains preferences", () => 
   expect(wallpaperExtension("image/jpeg", png)).toBeNull();
   expect(wallpaperOptions.safeParse({ overlay: 80, position: "top", fit: "cover" }).success).toBe(true);
   expect(wallpaperOptions.safeParse({ overlay: 101, position: "top", fit: "cover" }).success).toBe(false);
+});
+
+it("accepts nonempty wallpapers strictly below 2 MB", () => {
+  expect(isWallpaperSizeAllowed(0)).toBe(false);
+  expect(isWallpaperSizeAllowed(1_999_999)).toBe(true);
+  expect(isWallpaperSizeAllowed(2_000_000)).toBe(false);
+  expect(isWallpaperSizeAllowed(2_000_001)).toBe(false);
 });

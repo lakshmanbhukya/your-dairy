@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { prepareWallpaperUpload, saveWallpaper } from "@/app/actions/wallpaper";
-import { fits, positions, wallpaperBucket, wallpaperExtension, wallpaperLimit, wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
+import { fits, isWallpaperSizeAllowed, positions, wallpaperBucket, wallpaperExtension, wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
 
 async function uploadWallpaper(file: File) {
   const config = getSupabaseConfig();
   const extension = wallpaperExtension(file.type, new Uint8Array(await file.slice(0, 12).arrayBuffer()));
-  if (!config || !extension || file.size > wallpaperLimit) {
-    return { error: "Choose a valid JPEG, PNG, or WebP image up to 5 MiB." };
+  if (!config || !extension || !isWallpaperSizeAllowed(file.size)) {
+    return { error: "Choose a valid JPEG, PNG, or WebP image under 2 MB." };
   }
   const target = await prepareWallpaperUpload(extension);
   if (target.error || !target.path || !target.token) return { error: target.error ?? "The upload could not be prepared." };
@@ -91,16 +91,16 @@ export function WallpaperSettings({ wallpaper, onSaved }: { wallpaper: Wallpaper
               const selection = event.target.files?.[0];
               setError("");
               setSaved("");
-              if (selection && selection.size > wallpaperLimit) {
+              if (selection && !isWallpaperSizeAllowed(selection.size)) {
                 clearFile();
-                setError("Choose an image up to 5 MiB.");
+                setError("Choose an image under 2 MB.");
                 return;
               }
               setSelection(selection ? { file: selection, url: URL.createObjectURL(selection) } : undefined);
               setRemoved(false);
             }} />
           </label>
-          <span id="wallpaper-file-hint" className="workspace-hint">JPEG, PNG, or WebP. Up to 5 MiB.</span>
+          <span id="wallpaper-file-hint" className="workspace-hint">JPEG, PNG, or WebP. Under 2 MB.</span>
           <div className="wallpaper-overlay">
             <label htmlFor="wallpaper-overlay">Light overlay</label>
             <output htmlFor="wallpaper-overlay">{draft.overlay}%</output>
