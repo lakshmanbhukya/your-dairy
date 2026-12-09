@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen } from "lucide-react";
+import { useClerk } from "@clerk/nextjs";
 import { DiaryShell } from "./diary-shell";
 import { EntryEditor, hasPendingDrafts, type EntryEditorHandle, type OpenEntry } from "./entry-editor";
 import { WallpaperSettings } from "./wallpaper-settings";
 import { createEntry } from "@/app/actions/entries";
-import { signOut } from "@/app/login/actions";
 import { localDiaryDate } from "@/lib/entry-validation";
 import { wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
 
@@ -23,6 +23,7 @@ interface WorkspaceProps {
 }
 
 export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: WorkspaceProps) {
+  const { signOut } = useClerk();
   const router = useRouter();
   const editor = useRef<EntryEditorHandle>(null);
   const busy = useRef(false);
@@ -67,10 +68,7 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
         return;
       }
       await action();
-    } catch (error) {
-      // Server redirects, including sign out, are handled by Next's action router.
-      if (typeof error === "object" && error && "digest" in error &&
-        String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
+    } catch {
       setMessage("The request could not be completed. Try again.");
     } finally {
       busy.current = false;
@@ -96,7 +94,7 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
 
   return (
     <DiaryShell {...list} activeId={entry?.id} onNavigate={navigate} onCreate={create}
-      pending={working || transition} onSignOut={() => void afterSave(signOut)}>
+      pending={working || transition} onSignOut={() => void afterSave(() => signOut({ redirectUrl: "/login" }))}>
       {message && <p className="workspace-message" role="alert">{message}</p>}
       {settings ? <WallpaperSettings wallpaper={wallpaper} onSaved={() => router.refresh()} /> : (
         <div className="writing-surface" style={wallpaperStyle(wallpaper)}>

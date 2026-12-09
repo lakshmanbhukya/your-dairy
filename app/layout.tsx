@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ClerkProvider } from "@clerk/nextjs";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/lora";
 import "./globals.css";
@@ -11,5 +12,21 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en">
+      <body>
+        <ClerkProvider
+          localization={{ signIn: { start: { title: "Sign in to My Diary" } } }}
+          telemetry={false}
+          signInUrl="/login"
+          signUpUrl="/sign-up"
+          signInFallbackRedirectUrl="/entries"
+          signUpFallbackRedirectUrl="/entries"
+          afterSignOutUrl="/login"
+        >
+          {children}
+        </ClerkProvider>
+      </body>
+    </html>
+  );
 }

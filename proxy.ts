@@ -1,37 +1,17 @@
-import { createServerClient } from "@supabase/ssr";
-import { type NextRequest, NextResponse } from "next/server";
-import { getSupabaseConfig } from "@/lib/supabase/config";
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 
-export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-  const config = getSupabaseConfig();
-
-  if (config) {
-    const supabase = createServerClient(config.url, config.key, {
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll(cookiesToSet, headers) {
-          for (const { name, value } of cookiesToSet) {
-            request.cookies.set(name, value);
-          }
-          response = NextResponse.next({ request });
-          for (const { name, value, options } of cookiesToSet) {
-            response.cookies.set(name, value, options);
-          }
-          for (const [name, value] of Object.entries(headers ?? {})) {
-            response.headers.set(name, value);
-          }
-        },
-      },
-    });
-
-    await supabase.auth.getClaims();
-  }
-
+export const proxy = clerkMiddleware(async (auth, request) => {
+  const { pathname } = request.nextUrl;
+  const diaryPage = pathname === "/entries" || pathname.startsWith("/entries/") || pathname === "/settings";
+  const signedOut = diaryPage && !(await auth()).userId;
+  const response = signedOut
+    ? NextResponse.redirect(new URL("/login", request.url))
+    : NextResponse.next();
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
-}
+}, { signInUrl: "/login", signUpUrl: "/sign-up" });
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],

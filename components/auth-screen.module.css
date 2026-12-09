@@ -1,0 +1,62 @@
+.page {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--sidebar);
+}
+
+.content {
+  display: grid;
+  width: min(100%, 400px);
+  gap: 20px;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: 650 22px var(--font-lora), Georgia, serif;
+}
+
+.brand span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.widget,
+.card {
+  width: 100%;
+  min-width: 0;
+}
+
+.content .card {
+  box-shadow: 0 6px 24px rgb(32 34 31 / 10%);
+}
+
+.title {
+  font-family: var(--font-lora), Georgia, serif;
+}
+
+.welcome {
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.welcome h1 {
+  font: 600 22px var(--font-lora), Georgia, serif;
+}
+
+.welcome p {
+  margin: 8px 0 20px;
+  color: var(--muted-foreground);
+}

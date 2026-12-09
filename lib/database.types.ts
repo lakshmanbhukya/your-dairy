@@ -26,13 +26,13 @@ export type Database = {
     Tables: {
       entries: {
         Row: Entry & { preview: string };
-        Insert: Pick<Entry, "entry_date"> & Partial<Omit<Entry, "entry_date">>;
+        Insert: Pick<Entry, "entry_date" | "user_id"> & Partial<Omit<Entry, "entry_date" | "user_id">>;
         Update: Partial<Entry>;
         Relationships: [];
       };
       user_preferences: {
         Row: Preferences;
-        Insert: Partial<Preferences>;
+        Insert: Pick<Preferences, "user_id"> & Partial<Omit<Preferences, "user_id">>;
         Update: Partial<Preferences>;
         Relationships: [];
       };

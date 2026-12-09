@@ -1,6 +1,7 @@
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { getIdentity } from "@/lib/supabase/server";
 
 export default async function Home() {
-  redirect((await getIdentity()) ? "/entries" : "/login");
+  const { userId } = await auth();
+  redirect(userId ? "/entries" : "/login");
 }

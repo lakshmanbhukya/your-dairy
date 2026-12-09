@@ -4,7 +4,3 @@ export function getSupabaseConfig() {
 
   return url && key ? { url, key } : null;
 }
-
-export function hasSupabaseConfig() {
-  return getSupabaseConfig() !== null;
-}
