@@ -10,3 +10,5 @@ playwright-report/
 test-results/
 supabase/.temp/
 supabase/.branches/
+context.md
+AGENTS.md
