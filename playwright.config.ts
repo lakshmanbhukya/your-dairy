@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
+import { clerkFrontend, localSupabase, origin, port } from "./e2e/clerk-test.mjs";
 
-const baseURL = "http://127.0.0.1:3177";
+clerkFrontend();
+localSupabase();
 
 export default defineConfig({
   testDir: "./e2e",
@@ -9,12 +11,12 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   workers: 1,
   use: {
-    baseURL,
+    baseURL: origin,
     channel: process.env.PLAYWRIGHT_CHANNEL,
   },
   webServer: {
-    command: "node e2e/start-server.mjs",
-    url: `${baseURL}/login`,
+    command: `node node_modules/next/dist/bin/next start --hostname localhost --port ${port}`,
+    url: `${origin}/login`,
     timeout: 120_000,
   },
 });
