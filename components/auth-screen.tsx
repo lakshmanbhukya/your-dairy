@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { SignIn } from "@clerk/nextjs";
-import { BookOpen } from "lucide-react";
+import Image from "next/image";
 import styles from "./auth-screen.module.css";
 
 export const authAppearance = {
@@ -29,7 +29,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
     <main className={styles.page}>
       <div className={styles.content}>
         <div className={styles.brand}>
-          <span><BookOpen size={19} aria-hidden="true" /></span>
+          <Image src="/icon.svg" width={36} height={36} alt="" unoptimized />
           My Diary
         </div>
         {children}
