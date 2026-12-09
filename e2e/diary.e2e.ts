@@ -134,10 +134,29 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await page.getByLabel("Paragraph style").selectOption("2");
   await body.press("End");
   await body.press("Shift+Home");
+  await page.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(body.locator("h2 strong")).toHaveText("The diary saved these words.");
+  await page.getByRole("button", { name: "Italic", exact: true }).click();
+  await expect(body.locator("h2 em")).toHaveText("The diary saved these words.");
   await page.getByRole("button", { name: "Strikethrough", exact: true }).click();
+  await expect(body.locator("h2 s")).toHaveText("The diary saved these words.");
+  await body.press("End");
   await page.getByRole("button", { name: "Clear formatting" }).click();
   await expect(body.locator("p").first()).toHaveText("The diary saved these words.");
-  await expect(body.locator("s")).toHaveCount(0);
+  await expect(body.locator("s, strong, em")).toHaveCount(0);
+  await page.getByRole("button", { name: "Bulleted list", exact: true }).click();
+  await expect(body.locator("ul li")).toHaveText("The diary saved these words.");
+  await page.getByRole("button", { name: "Numbered list", exact: true }).click();
+  await expect(body.locator("ol li")).toHaveText("The diary saved these words.");
+  await page.getByRole("button", { name: "Clear formatting" }).click();
+  await expect(body.locator("ul, ol")).toHaveCount(0);
+  await page.getByRole("button", { name: "Quote", exact: true }).click();
+  await expect(body.locator("blockquote")).toHaveText("The diary saved these words.");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(body.locator("blockquote")).toHaveCount(0);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  await expect(body.locator("blockquote")).toHaveText("The diary saved these words.");
+  await page.getByRole("button", { name: "Clear formatting" }).click();
   await page.getByLabel("Paragraph style").selectOption("2");
   await body.press("End");
   await body.press("Shift+Home");
@@ -260,11 +279,12 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   }
   expect(Object.keys(downloaded).sort()).toEqual(["entries", "exportedAt", "preferences", "version"]);
   expect(Object.keys(downloaded.entries[0]).sort()).toEqual([
-    "content", "content_text", "created_at", "entry_date", "id", "title", "updated_at",
+    "content", "content_text", "created_at", "deleted_at", "entry_date", "id", "title", "updated_at",
   ]);
+  expect(downloaded.entries.every(({ deleted_at }: { deleted_at: string | null }) => deleted_at === null)).toBe(true);
 });
 
-test("creates the first entry and confirms deletion on desktop and mobile", async ({ page, diary }, testInfo) => {
+test("creates the first entry and restores it from Trash on desktop and mobile", async ({ page, diary }, testInfo) => {
   for (const [device, width, height] of [["desktop", 1440, 900], ["mobile", 390, 844]] as const) {
     await page.setViewportSize({ width, height });
     await diary.signIn();
@@ -275,14 +295,36 @@ test("creates the first entry and confirms deletion on desktop and mobile", asyn
     await create.click();
     const title = page.getByRole("textbox", { name: "Entry title" });
     await expect(title).toBeFocused();
-    const readEntries = async () => (await (await page.request.get("/api/export")).json()).entries;
+    await expect(page.getByText("Start writing…", { exact: true })).toBeVisible();
+    const readEntries = async () => {
+      let entries: { deleted_at: string | null }[] = [];
+      await expect.poll(async () => {
+        const response = await page.request.get("/api/export", { maxRetries: 2 });
+        if (response.status() === 401) {
+          await page.evaluate(async () => { await window.Clerk?.session?.getToken({ skipCache: true }); });
+        }
+        if (response.ok()) entries = (await response.json()).entries;
+        return response.status();
+      }).toBe(200);
+      return entries;
+    };
     expect(await readEntries()).toHaveLength(1);
-    await title.fill("The first page");
-    await page.getByLabel("Diary content").fill("A new notebook begins here.");
+    const entryTitle = device === "mobile"
+      ? "The first page of a new notebook with a title long enough to wrap"
+      : "The first page";
+    const initialHeight = (await title.boundingBox())!.height;
+    await title.fill(entryTitle);
+    if (device === "mobile") expect((await title.boundingBox())!.height).toBeGreaterThan(initialHeight);
+    const body = page.getByLabel("Diary content");
+    await title.press("Enter");
+    await expect(body).toBeFocused();
+    await expect(title).toHaveValue(entryTitle);
+    await body.fill("A new notebook begins here.");
+    await expect(page.getByText("Start writing…", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Save now" }).click();
     await expect(page.getByText("All changes saved")).toBeVisible();
     await page.reload();
-    await expect(title).toHaveValue("The first page");
+    await expect(title).toHaveValue(entryTitle);
     await expect(page.getByLabel("Diary content")).toHaveText("A new notebook begins here.");
     await expect(page.getByText("5 words", { exact: true })).toBeVisible();
     await screenshot(page, testInfo, `first-entry-${device}.png`);
@@ -295,16 +337,63 @@ test("creates the first entry and confirms deletion on desktop and mobile", asyn
     expect((await page.request.get("/api/export")).status()).toBe(401);
     await diary.signIn();
     await page.goto(entryUrl);
-    await expect(title).toHaveValue("The first page");
-    await page.getByTitle("Entry menu", { exact: true }).click();
-    await page.getByRole("button", { name: "Delete entry", exact: true }).click();
-    const confirmation = page.getByRole("dialog", { name: "Delete this entry?" });
+    await expect(title).toHaveValue(entryTitle);
+    async function openEntryMenu() {
+      if (device === "mobile") await page.getByRole("button", { name: "Entries", exact: true }).click();
+      await page.locator(".diary-entry-active:visible").getByTitle("Entry menu", { exact: true }).click();
+    }
+    await openEntryMenu();
+    await page.getByRole("button", { name: "Rename entry", exact: true }).click();
+    await expect(title).toBeFocused();
+    if (device === "desktop") {
+      await expect.poll(() => title.evaluate((element: HTMLTextAreaElement) => element.selectionEnd)).toBe(entryTitle.length);
+    }
+    await title.fill("The renamed page");
+    await title.press("Control+s");
+    await expect(page.getByText("All changes saved")).toBeVisible();
+    await page.reload();
+    await expect(title).toHaveValue("The renamed page");
+    await openEntryMenu();
+    await page.locator(".diary-entry-active:visible").getByRole("button", { name: "Move to Trash" }).click();
+    const confirmation = page.getByRole("dialog", { name: "Move this entry to Trash?" });
     await confirmation.getByRole("button", { name: "Cancel" }).click();
     expect(await readEntries()).toHaveLength(1);
-    await page.getByTitle("Entry menu", { exact: true }).click();
-    await page.getByRole("button", { name: "Delete entry", exact: true }).click();
-    await confirmation.getByRole("button", { name: "Delete entry" }).click();
+    const move = page.getByRole("article", { name: "Writing workspace" }).getByRole("button", { name: "Move to Trash" });
+    await page.getByLabel("Diary content").fill("This edit must survive the move.");
+    await move.click();
+    await confirmation.getByRole("button", { name: "Move to Trash" }).click();
     await expect(page).toHaveURL(/\/entries$/);
+    const undo = page.locator(".trash-notice").getByRole("button", { name: "Undo" });
+    await undo.click();
+    await expect.poll(async () => (await readEntries())[0]?.deleted_at).toBe(null);
+    await page.goto(entryUrl);
+    await expect(page.getByLabel("Diary content")).toHaveText("This edit must survive the move.");
+
+    await move.click();
+    await confirmation.getByRole("button", { name: "Move to Trash" }).click();
+    await expect(page).toHaveURL(/\/entries$/);
+    expect((await readEntries())[0].deleted_at).toEqual(expect.any(String));
+    await page.goto(entryUrl);
+    await expect(page.getByRole("textbox", { name: "Entry title" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "404", exact: true })).toBeVisible();
+    await page.goto("/entries?q=renamed");
+    await expect(page.getByRole("region", { name: "Entry list" }).getByText("The renamed page")).toHaveCount(0);
+    await page.goto("/trash");
+    const trashed = page.getByRole("main").getByRole("listitem").filter({ hasText: "The renamed page" });
+    await expect(trashed).toBeVisible();
+    await screenshot(page, testInfo, `trash-${device}.png`);
+    await trashed.getByRole("button", { name: "Restore", exact: true }).click();
+    await expect(trashed).toHaveCount(0);
+    await page.goto(entryUrl);
+    await expect(page.getByLabel("Diary content")).toHaveText("This edit must survive the move.");
+    await move.click();
+    await confirmation.getByRole("button", { name: "Move to Trash" }).click();
+    await expect(page).toHaveURL(/\/entries$/);
+    await page.goto("/trash");
+    await trashed.getByRole("button", { name: "Delete permanently" }).click();
+    await page.getByRole("dialog", { name: "Permanently delete this entry?" })
+      .getByRole("button", { name: "Delete permanently" }).click();
+    await expect(trashed).toHaveCount(0);
     expect(await readEntries()).toHaveLength(0);
     if (device === "desktop") {
       await page.getByRole("button", { name: "Sign out" }).click();
@@ -357,6 +446,12 @@ test("preserves the draft through a failed save, retry, and two-tab conflict", a
     await expect(page.getByRole("button", { name: "Download draft" })).toBeVisible();
   }
   await assertDownload("The draft survived a failed request.");
+  await page.getByRole("button", { name: "Move to Trash", exact: true }).click();
+  await page.getByRole("dialog", { name: "Move this entry to Trash?" })
+    .getByRole("button", { name: "Move to Trash" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "before moving this entry to Trash" })).toBeVisible();
+  await expect(page).toHaveURL(entryUrl);
+  await expect(body).toHaveText("The draft survived a failed request.");
   await screenshot(page, testInfo, "save-recovery.png");
   fail = false;
   await page.getByRole("button", { name: "Retry" }).click();
@@ -423,6 +518,19 @@ test("preserves the draft through a failed save, retry, and two-tab conflict", a
   await reload.getByRole("button", { name: "Discard draft and reload" }).click();
   await expect(page.getByRole("textbox", { name: "Entry title" })).toHaveValue("The other tab saved first");
   await expect(body).toHaveText("Saved before signing out.");
+  await second.bringToFront();
+  await second.reload();
+  await expect(second.getByRole("textbox", { name: "Entry title" })).toHaveValue("The other tab saved first");
+  await second.getByRole("button", { name: "Move to Trash", exact: true }).click();
+  await second.getByRole("dialog", { name: "Move this entry to Trash?" })
+    .getByRole("button", { name: "Move to Trash" }).click();
+  await expect(second.getByText("Entry moved to Trash.", { exact: true })).toBeVisible();
+  await expect(second).toHaveURL(otherPath!);
+  await page.bringToFront();
+  await replaceDraftBody("A stale tab must not overwrite a trashed entry.");
+  await page.keyboard.press("Control+s");
+  await expect(status).toHaveText("The saved version changed while you were editing.");
+  await assertDownload("A stale tab must not overwrite a trashed entry.");
 });
 
 test("uploads, writes with, downloads, and removes a private wallpaper", async ({ page, diary }, testInfo) => {
@@ -435,7 +543,7 @@ test("uploads, writes with, downloads, and removes a private wallpaper", async (
   await expect(page).toHaveURL(/\/settings$/);
   expect((await page.request.get(downloadPath)).status()).toBe(404);
 
-  const preview = page.getByText("A quiet place to write.", { exact: true });
+  const preview = page.locator(".wallpaper-preview");
   const save = page.getByRole("button", { name: "Save settings" });
   const remove = page.getByRole("button", { name: "Remove wallpaper" });
   await page.getByLabel("Wallpaper image").setInputFiles({ name: "test.png", mimeType: "image/png", buffer: png });
@@ -452,7 +560,33 @@ test("uploads, writes with, downloads, and removes a private wallpaper", async (
   await expect(position).toHaveValue("bottom");
   await expect(page.getByRole("link", { name: "Download wallpaper" })).toHaveAttribute("href", downloadPath);
 
-  const download = await page.request.get(downloadPath);
+  await page.getByText("Golden hour", { exact: true }).click();
+  await expect(preview).toHaveCSS("background-image", /golden-hour\.webp/);
+  const wallpapersTab = page.getByRole("tab", { name: "Wallpapers", exact: true });
+  const texturesTab = page.getByRole("tab", { name: "Paper textures" });
+  await wallpapersTab.focus();
+  await wallpapersTab.press("ArrowRight");
+  await expect(texturesTab).toBeFocused();
+  await expect(texturesTab).toHaveAttribute("aria-selected", "true");
+  await page.getByText("Dotted", { exact: true }).click();
+  await expect(preview).toHaveAttribute("data-paper-texture", "dotted");
+  await save.click();
+  await expect(page.getByText("Wallpaper settings saved.")).toBeVisible();
+  await page.reload();
+  await expect(preview).toHaveCSS("background-image", /golden-hour\.webp/);
+  await expect(preview).toHaveAttribute("data-paper-texture", "dotted");
+  expect((await page.request.get("/wallpapers/golden-hour.webp")).ok()).toBe(true);
+  await expect(wallpapersTab).toBeVisible();
+  await expect(preview).toHaveCSS("background-image", /golden-hour\.webp/);
+  await screenshot(page, testInfo, "appearance-wallpapers.png");
+  await texturesTab.click();
+  await screenshot(page, testInfo, "appearance-textures.png");
+  await wallpapersTab.click();
+  await page.getByText("My upload", { exact: true }).click();
+  await save.click();
+  await expect(page.getByText("Wallpaper settings saved.")).toBeVisible();
+
+  const download = await page.request.get(downloadPath, { maxRetries: 2 });
   expect(download.ok()).toBe(true);
   expect(download.headers()["content-disposition"]).toContain("wallpaper.png");
   expect(await download.body()).toEqual(png);
@@ -463,11 +597,21 @@ test("uploads, writes with, downloads, and removes a private wallpaper", async (
   const body = page.getByLabel("Diary content");
   await body.fill("This fictional entry uses a private image as its writing background. ".repeat(90));
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await expectPrivateWallpaper(page.locator(".writing-surface"));
+  await expectPrivateWallpaper(page.locator(".editor-paper"));
+  await expect(page.locator(".editor-paper")).toHaveAttribute("data-paper-texture", "dotted");
   await screenshot(page, testInfo, "wallpaper-desktop.png");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expectPrivateWallpaper(page.locator(".writing-surface"));
+  const appearance = page.getByRole("button", { name: "Notebook appearance" });
+  const picker = page.getByRole("dialog", { name: "Notebook appearance" });
+  const source = picker.getByRole("combobox", { name: "Wallpaper", exact: true });
   const paper = page.locator(".editor-paper");
+  await appearance.click();
+  await source.selectOption("pressed-ferns");
+  await expect(paper).toHaveCSS("background-image", /pressed-ferns\.webp/);
+  await screenshot(page, testInfo, "quick-appearance-desktop.png");
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  await expectPrivateWallpaper(paper);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectPrivateWallpaper(page.locator(".editor-paper"));
   await paper.evaluate((element) => { element.scrollTop = 360; });
   await expect.poll(() => paper.evaluate((element) => element.scrollTop)).toBe(360);
   await page.getByRole("button", { name: "Enter focus mode" }).click();
@@ -476,9 +620,39 @@ test("uploads, writes with, downloads, and removes a private wallpaper", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await screenshot(page, testInfo, "wallpaper-mobile-focused.png");
   await page.getByRole("button", { name: "Exit focus mode" }).click();
-  await page.getByRole("button", { name: "Entries", exact: true }).click();
-  await page.getByRole("dialog", { name: "Diary and entries" }).getByRole("link", { name: "Settings" }).click();
+  const scrollPosition = await paper.evaluate((element) => element.scrollTop);
+  await appearance.click();
+  for (const name of ["pressed-ferns", "monsoon-hills", "rain-on-the-window", "quiet-library"]) {
+    await source.selectOption(name);
+    await expect(paper).toHaveCSS("background-image", new RegExp(`${name}\\.webp`));
+    expect((await page.request.get(`/wallpapers/${name}.webp`)).ok()).toBe(true);
+    await screenshot(page, testInfo, `mobile-${name}.png`);
+  }
+  await source.press("Escape");
+  await expect(picker).not.toBeVisible();
+  await expectPrivateWallpaper(paper);
+  await expect(body).toBeFocused();
+  await expect.poll(() => paper.evaluate((element) => element.scrollTop)).toBe(scrollPosition);
+  await appearance.click();
+  await source.selectOption("monsoon-hills");
+  await picker.getByRole("combobox", { name: "Paper texture" }).selectOption("linen");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(picker).not.toBeVisible();
+  await page.reload();
+  await expect(paper).toHaveCSS("background-image", /monsoon-hills\.webp/);
+  await expect(paper).toHaveAttribute("data-paper-texture", "linen");
+  await appearance.click();
+  await source.selectOption("custom");
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(picker).not.toBeVisible();
+  await expectPrivateWallpaper(paper);
+  await page.goto("/settings");
   await expectPrivateWallpaper(preview);
+  const settings = page.locator(".settings-appearance");
+  expect(await settings.evaluate((element) => {
+    const gallery = element.querySelector(".appearance-gallery")!;
+    return gallery.getBoundingClientRect().right <= element.getBoundingClientRect().right;
+  })).toBe(true);
 
   await remove.click();
   await expect(preview).toHaveCSS("background-image", "none");

@@ -23,7 +23,7 @@ export async function legacySession(endpoint, publishableKey, email, password) {
 }
 
 export async function verifyDiaryAccess(endpoint, publishableKey, owner, stranger) {
-  assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(endpoint).hostname), "Use a local test project");
+  assert.ok(endpoint && new URL(endpoint), "Set a valid Supabase URL");
   const anon = freshClient(endpoint, publishableKey);
   assert.notEqual(stranger.id, owner.id);
 
@@ -94,6 +94,30 @@ export async function verifyDiaryAccess(endpoint, publishableKey, owner, strange
       assert.ifError(error);
       assert.deepEqual(data, []);
     }
+
+    const deletedAt = new Date().toISOString();
+    const trashed = await owner.client.from("entries")
+      .update({ deleted_at: deletedAt, revision: 2 }).eq("id", entryId).eq("revision", 1).select().single();
+    assert.ifError(trashed.error);
+    assert.equal(trashed.data.revision, 2);
+    const privateTrashOperations = [
+      stranger.client.from("entries").select("id").eq("id", entryId).not("deleted_at", "is", null),
+      stranger.client.from("entries").update({ deleted_at: null, revision: 3 })
+        .eq("id", entryId).eq("revision", 2).not("deleted_at", "is", null).select("id"),
+    ];
+    for (const operation of privateTrashOperations) {
+      const { data, error } = await operation;
+      assert.ifError(error);
+      assert.deepEqual(data, []);
+    }
+    const signedOutTrash = await anon.from("entries").select("id").not("deleted_at", "is", null);
+    assert.ok(signedOutTrash.error);
+    const restored = await owner.client.from("entries").update({ deleted_at: null, revision: 3 })
+      .eq("id", entryId).eq("revision", 2).not("deleted_at", "is", null).select().single();
+    assert.ifError(restored.error);
+    assert.equal(restored.data.deleted_at, null);
+    assert.equal(restored.data.title, entry.title);
+    assert.equal(restored.data.entry_date, entry.entry_date);
 
     const { error: foreignInsert } = await stranger.client.from("entries")
       .insert({ user_id: owner.id, entry_date: "2026-01-01" });

@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen } from "lucide-react";
+import Image from "next/image";
 import { useClerk } from "@clerk/nextjs";
 import { DiaryShell } from "./diary-shell";
 import { EntryEditor, hasPendingDrafts, type EntryEditorHandle, type OpenEntry } from "./entry-editor";
 import { WallpaperSettings } from "./wallpaper-settings";
+import { TrashView } from "./trash-view";
+import { useTrashUndo } from "./trash-undo";
+import type { loadTrash } from "@/lib/diary-data";
 import { createEntry } from "@/app/actions/entries";
 import { localDiaryDate } from "@/lib/entry-validation";
 import { wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
@@ -20,20 +23,22 @@ interface WorkspaceProps {
   nextPage?: string;
   previousPage?: string;
   settings?: boolean;
+  trash?: Awaited<ReturnType<typeof loadTrash>>;
 }
 
 let newlyCreatedEntryId: string | undefined;
 
-export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: WorkspaceProps) {
+export function DiaryWorkspace({ entry, wallpaper, settings, trash, ...list }: WorkspaceProps) {
   const { signOut } = useClerk();
   const router = useRouter();
+  const showUndo = useTrashUndo();
   const editor = useRef<EntryEditorHandle>(null);
   const busy = useRef(false);
   const newEntry = useRef<{ id: string; date: string }>(null);
   const [working, setWorking] = useState(false);
   const [transition, startTransition] = useTransition();
   const [message, setMessage] = useState("");
-  const emptyDiary = !settings && !entry && !list.entries.length && !list.query && !list.previousPage;
+  const emptyDiary = !settings && !trash && !entry && !list.entries.length && !list.query && !list.previousPage;
 
   useEffect(() => {
     if (entry && entry.id === newlyCreatedEntryId && !working && !transition) {
@@ -102,18 +107,19 @@ export function DiaryWorkspace({ entry, wallpaper, settings, ...list }: Workspac
 
   return (
     <DiaryShell {...list} activeEntry={entry} hideCreate={emptyDiary} onNavigate={navigate} onCreate={create}
+      onRename={() => editor.current?.rename()} onTrash={() => editor.current?.confirmTrash()}
       pending={working || transition} onSignOut={() => void afterSave(() => signOut({ redirectUrl: "/login" }))}>
       {message && <p className="workspace-message" role="alert">{message}</p>}
-      {settings ? <WallpaperSettings wallpaper={wallpaper} onSaved={() => router.refresh()} /> : (
-        <div className="writing-surface" data-wallpaper={Boolean(wallpaper.url)} style={wallpaperStyle(wallpaper)}>
-          {entry ? <EntryEditor key={entry.id} entry={entry} ref={editor} navigationPending={working || transition}
-            onDeleted={() => {
+      {trash ? <TrashView {...trash} /> : settings ? <WallpaperSettings wallpaper={wallpaper} onSaved={() => router.refresh()} /> : (
+        <div className="writing-surface">
+          {entry ? <EntryEditor key={entry.id} entry={entry} wallpaper={wallpaper} ref={editor} navigationPending={working || transition}
+            onTrashed={(trashed) => {
+              showUndo(trashed);
               const next = list.entries.find((item) => item.id !== entry.id);
-              router.replace(next ? `/entries/${next.id}` : "/entries");
-              router.refresh();
+              startTransition(() => router.replace(next ? `/entries/${next.id}` : "/entries"));
             }} /> : (
-            <section className="diary-empty">
-              <BookOpen size={32} aria-hidden="true" />
+            <section className="diary-empty" style={wallpaperStyle(wallpaper)}>
+              <Image src="/icon.svg" width={44} height={44} alt="" unoptimized />
               <h1>{emptyDiary ? "A quiet place to write" : "Choose an entry"}</h1>
               <p>{list.query ? "Select a matching entry or start a new one." :
                 emptyDiary ? "Your first entry starts here." : "Open an entry or start a new one."}</p>

@@ -1,3 +1,5 @@
+import type { WallpaperOptions } from "./wallpaper";
+
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
 
 type Entry = {
@@ -10,6 +12,7 @@ type Entry = {
   revision: number;
   created_at: string;
   updated_at: string;
+  deleted_at: string | null;
 };
 
 type Preferences = {
@@ -18,6 +21,8 @@ type Preferences = {
   background_overlay: number;
   background_position: "center" | "top" | "bottom";
   background_fit: "cover" | "contain";
+  background_source: string;
+  paper_texture: WallpaperOptions["texture"];
   updated_at: string;
 };
 

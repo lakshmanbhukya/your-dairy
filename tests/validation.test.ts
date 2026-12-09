@@ -24,8 +24,11 @@ it("matches wallpaper bytes to declared type and constrains preferences", () => 
   const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10);
   expect(wallpaperExtension("image/png", png)).toBe("png");
   expect(wallpaperExtension("image/jpeg", png)).toBeNull();
-  expect(wallpaperOptions.safeParse({ overlay: 80, position: "top", fit: "cover" }).success).toBe(true);
-  expect(wallpaperOptions.safeParse({ overlay: 101, position: "top", fit: "cover" }).success).toBe(false);
+  const appearance = { overlay: 80, position: "top", fit: "cover", source: "rose-garden", texture: "linen" };
+  expect(wallpaperOptions.safeParse(appearance).success).toBe(true);
+  expect(wallpaperOptions.safeParse({ ...appearance, overlay: 101 }).success).toBe(false);
+  expect(wallpaperOptions.safeParse({ ...appearance, source: "/unlisted-image" }).success).toBe(false);
+  expect(wallpaperOptions.safeParse({ ...appearance, texture: "unknown" }).success).toBe(false);
 });
 
 it("accepts nonempty wallpapers strictly below 2 MB", () => {

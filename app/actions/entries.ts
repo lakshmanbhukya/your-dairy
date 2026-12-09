@@ -4,11 +4,12 @@ import { z } from "zod";
 import { getIdentity } from "@/lib/supabase/server";
 import { diaryDate, emptyDocument, entryId, parseDocument } from "@/lib/entry-validation";
 
+const entryRevision = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1);
 const mutation = z.object({
   id: entryId,
   title: z.string().max(200),
   date: diaryDate,
-  revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER - 1),
+  revision: entryRevision,
   content: z.unknown(),
 });
 
@@ -27,7 +28,7 @@ export async function createEntry(id: string, date: string) {
   if (error) return { error: "The entry could not be created. Try again." };
   if (data) return { id: data.id };
   const existing = await supabase.from("entries")
-    .select("id").eq("id", id).eq("user_id", userId).maybeSingle();
+    .select("id").eq("id", id).eq("user_id", userId).is("deleted_at", null).maybeSingle();
   return existing.data ? { id: existing.data.id } : { error: "The entry could not be created. Try again." };
 }
 
@@ -50,20 +51,45 @@ export async function saveEntry(input: unknown) {
       revision: revision + 1,
     })
     .eq("id", id).eq("user_id", userId).eq("revision", revision)
+    .is("deleted_at", null)
     .select("revision").maybeSingle();
   if (error) return { error: "The entry could not be saved. Try again." };
   if (!data) return { conflict: true as const };
   return { revision: data.revision };
 }
 
-export async function deleteEntry(id: string, revision: number) {
+export async function moveEntryToTrash(id: string, revision: number) {
+  return changeTrashState(id, revision, true);
+}
+
+export async function restoreEntry(id: string, revision: number) {
+  return changeTrashState(id, revision, false);
+}
+
+async function changeTrashState(id: string, revision: number, trash: boolean) {
   const identity = await getIdentity();
-  if (!identity || !entryId.safeParse(id).success || !Number.isSafeInteger(revision)) {
+  if (!identity || !entryId.safeParse(id).success || !entryRevision.safeParse(revision).success) {
+    return { error: "The entry could not be changed." };
+  }
+  const { supabase, userId } = identity;
+  const update = supabase.from("entries")
+    .update({ deleted_at: trash ? new Date().toISOString() : null, revision: revision + 1 })
+    .eq("id", id).eq("user_id", userId).eq("revision", revision);
+  const { data, error } = await (trash ? update.is("deleted_at", null) : update.not("deleted_at", "is", null))
+    .select("id,revision").maybeSingle();
+  if (error || !data) return { error: "The change could not be confirmed. Reload and try again." };
+  return { entry: data };
+}
+
+export async function permanentlyDeleteEntry(id: string, revision: number) {
+  const identity = await getIdentity();
+  if (!identity || !entryId.safeParse(id).success || !entryRevision.safeParse(revision).success) {
     return { error: "The entry could not be deleted." };
   }
   const { supabase, userId } = identity;
   const { data, error } = await supabase.from("entries").delete()
-    .eq("id", id).eq("user_id", userId).eq("revision", revision).select("id").maybeSingle();
+    .eq("id", id).eq("user_id", userId).eq("revision", revision)
+    .not("deleted_at", "is", null).select("id").maybeSingle();
   if (error || !data) return { error: "The entry could not be deleted. Reload and try again." };
   return { success: true as const };
 }

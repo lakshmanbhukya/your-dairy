@@ -23,11 +23,15 @@ export async function saveWallpaper(form: FormData): Promise<{ error?: string; w
   if (!identity) return { error: "Sign in again to change your wallpaper." };
   const options = wallpaperOptions.safeParse({
     overlay: Number(form.get("overlay") ?? NaN), position: form.get("position"), fit: form.get("fit"),
+    source: form.get("source"), texture: form.get("texture"),
   });
   if (!options.success) return { error: "Check the wallpaper settings." };
   const operation = form.get("operation");
   if (operation !== "keep" && operation !== "replace" && operation !== "remove") {
     return { error: "Choose a wallpaper action." };
+  }
+  if (operation === "replace" && options.data.source !== "custom") {
+    return { error: "Choose Custom to use the uploaded image." };
   }
   const { supabase, userId } = identity;
   const { data: existing, error: loadError } = await supabase.from("user_preferences")
@@ -36,6 +40,9 @@ export async function saveWallpaper(form: FormData): Promise<{ error?: string; w
 
   const bucket = supabase.storage.from(wallpaperBucket);
   const original = existing?.background_path ?? null;
+  if (options.data.source === "custom" && (operation === "remove" || (!original && operation === "keep"))) {
+    return { error: "Choose an image to use the custom wallpaper." };
+  }
   let nextPath = operation === "remove" ? null : original;
   let uploaded: string | undefined;
   if (operation === "replace") {
@@ -63,6 +70,7 @@ export async function saveWallpaper(form: FormData): Promise<{ error?: string; w
   const values = {
     background_path: nextPath, background_overlay: options.data.overlay,
     background_position: options.data.position, background_fit: options.data.fit,
+    background_source: options.data.source, paper_texture: options.data.texture,
   };
   const result = existing
     ? await supabase.from("user_preferences").update(values)

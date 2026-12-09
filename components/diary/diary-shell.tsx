@@ -1,18 +1,21 @@
 "use client";
 
 import {
-  BookOpen,
   ChevronLeft,
   ChevronRight,
+  EllipsisVertical,
   FileText,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  Pencil,
   Plus,
   Search,
   Settings,
+  Trash2,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -46,6 +49,8 @@ type DiaryShellProps = {
   children: ReactNode;
   onNavigate: (href: string) => void;
   onCreate: () => void;
+  onRename: () => void;
+  onTrash: () => void;
   pending?: boolean;
   onSignOut: () => void;
   hideCreate: boolean;
@@ -107,12 +112,16 @@ export function DiaryShell({
   children,
   onNavigate,
   onCreate,
+  onRename,
+  onTrash,
   pending,
   onSignOut,
   hideCreate,
 }: DiaryShellProps) {
   const pathname = usePathname();
   const settingsActive = pathname === "/settings";
+  const trashActive = pathname === "/trash";
+  const outsideEntries = settingsActive || trashActive;
   const [search, setSearch] = useState({ source: query, text: query, edited: false });
   const searchTerm = search.text.trim();
   if (search.source !== query) {
@@ -154,10 +163,10 @@ export function DiaryShell({
   });
 
   useEffect(() => {
-    if (settingsActive || pending || !search.edited || searchTerm === query) return;
+    if (outsideEntries || pending || !search.edited || searchTerm === query) return;
     const timer = window.setTimeout(() => runSearch(searchTerm), 300);
     return () => window.clearTimeout(timer);
-  }, [pathname, pending, query, search.edited, searchTerm, settingsActive]);
+  }, [pathname, pending, query, search.edited, searchTerm, outsideEntries]);
 
   function closeDrawer() {
     drawer.current?.close();
@@ -214,7 +223,7 @@ export function DiaryShell({
     event.preventDefault();
     if (pending) return;
     setSearch({ source: query, text: searchTerm, edited: false });
-    onNavigate(entryHref(settingsActive ? "/entries" : pathname, searchTerm));
+    onNavigate(entryHref(outsideEntries ? "/entries" : pathname, searchTerm));
   }
 
   function clearSearch(event: MouseEvent<HTMLAnchorElement>) {
@@ -233,7 +242,7 @@ export function DiaryShell({
       <aside className="diary-sidebar" aria-label="Diary navigation">
         <div className="diary-brand">
           <Link className="diary-brand-link" href="/entries" prefetch={false} onClick={(event) => followLink(event)}>
-            <span className="diary-brand-icon"><BookOpen size={19} aria-hidden="true" /></span>
+            <Image src="/icon.svg" width={36} height={36} alt="" unoptimized />
             <span>My Diary</span>
           </Link>
           {mobile ? (
@@ -267,7 +276,7 @@ export function DiaryShell({
           <Link
             href="/entries"
             prefetch={false}
-            aria-current={settingsActive ? undefined : "page"}
+            aria-current={outsideEntries ? undefined : "page"}
             onClick={(event) => followLink(event)}
           >
             <FileText size={18} aria-hidden="true" />
@@ -281,6 +290,11 @@ export function DiaryShell({
           >
             <Settings size={18} aria-hidden="true" />
             Settings
+          </Link>
+          <Link href="/trash" prefetch={false} aria-current={trashActive ? "page" : undefined}
+            onClick={(event) => followLink(event)}>
+            <Trash2 size={18} aria-hidden="true" />
+            Trash
           </Link>
         </nav>
         <form className="diary-search" action="/entries" onSubmit={searchEntries}>
@@ -300,7 +314,7 @@ export function DiaryShell({
             maxLength={100}
           />
           {query && entries.length > 0 && (
-            <Link href={settingsActive ? "/entries" : pathname} prefetch={false} aria-label="Clear search"
+            <Link href={outsideEntries ? "/entries" : pathname} prefetch={false} aria-label="Clear search"
               onClick={clearSearch}>
               <X size={16} aria-hidden="true" />
             </Link>
@@ -310,7 +324,7 @@ export function DiaryShell({
           {!entries.length && (query || !activeId || page && page > 1) && (
             <div className="diary-list-empty">
               <p role="status">{listMessage}</p>
-              {query && <Link className="workspace-button" href={settingsActive ? "/entries" : pathname}
+              {query && <Link className="workspace-button" href={outsideEntries ? "/entries" : pathname}
                 prefetch={false} onClick={clearSearch}>Clear search</Link>}
             </div>
           )}
@@ -319,7 +333,7 @@ export function DiaryShell({
               <h2 className="diary-entry-month">{monthFormatter.format(new Date(`${month}-01`))}</h2>
               <ul>
                 {monthEntries.map((entry) => (
-                  <li key={entry.id}>
+                  <li key={entry.id} className={activeId === entry.id ? "diary-entry-active" : undefined}>
                     <Link
                       href={entryHref(`/entries/${entry.id}`, query, page)}
                       prefetch={false}
@@ -332,6 +346,35 @@ export function DiaryShell({
                         <span className="diary-entry-preview">{entry.content_text.trim()}</span>
                       )}
                     </Link>
+                    {activeId === entry.id && (
+                      <details className="diary-entry-actions" onBlur={(event) => {
+                        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                      }} onKeyDown={(event) => {
+                        if (event.key !== "Escape" || !event.currentTarget.open) return;
+                        event.preventDefault();
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus();
+                      }}>
+                        <summary aria-label="Entry menu" title="Entry menu">
+                          <EllipsisVertical size={18} aria-hidden="true" />
+                        </summary>
+                        <div>
+                          <button type="button" disabled={pending} onClick={(event) => {
+                            const menu = event.currentTarget.closest("details");
+                            if (menu) menu.open = false;
+                            closeDrawer();
+                            onRename();
+                          }}><Pencil size={15} aria-hidden="true" /> Rename entry</button>
+                          <button type="button" disabled={pending} onClick={(event) => {
+                            const menu = event.currentTarget.closest("details");
+                            if (menu) menu.open = false;
+                            if (mobile) closeDrawer();
+                            else menu?.querySelector("summary")?.focus();
+                            onTrash();
+                          }}><Trash2 size={15} aria-hidden="true" /> Move to Trash</button>
+                        </div>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ul>

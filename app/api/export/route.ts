@@ -5,7 +5,7 @@ export async function GET() {
   if (!identity) return new Response("Sign in first.", { status: 401 });
   const { supabase, userId } = identity;
   const { data: preferences, error } = await supabase.from("user_preferences")
-    .select("background_fit,background_position,background_overlay")
+    .select("background_fit,background_position,background_overlay,background_source,paper_texture")
     .eq("user_id", userId).maybeSingle();
   if (error) return new Response("The diary could not be exported.", { status: 502 });
   const envelope = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), preferences });
@@ -13,7 +13,7 @@ export async function GET() {
   const size = 20;
   let cursor: string | undefined;
   function readBatch() {
-    let query = supabase.from("entries").select("id,title,entry_date,content,content_text,created_at,updated_at")
+    let query = supabase.from("entries").select("id,title,entry_date,content,content_text,created_at,updated_at,deleted_at")
       .eq("user_id", userId).order("id").limit(size);
     if (cursor) query = query.gt("id", cursor);
     return query;

@@ -3,7 +3,8 @@ import { NextResponse } from "next/server";
 
 export const proxy = clerkMiddleware(async (auth, request) => {
   const { pathname } = request.nextUrl;
-  const diaryPage = pathname === "/entries" || pathname.startsWith("/entries/") || pathname === "/settings";
+  const diaryPage = pathname === "/entries" || pathname.startsWith("/entries/") ||
+    pathname === "/settings" || pathname === "/trash";
   const signedOut = diaryPage && !(await auth()).userId;
   const response = signedOut
     ? NextResponse.redirect(new URL("/login", request.url))

@@ -3,11 +3,14 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, useEditorState, type JSONContent } from "@tiptap/react";
-import { Bold, Code, Ellipsis, Eraser, Italic, Link, List, ListOrdered, Minus, Quote, Redo2, Strikethrough, Trash2, Underline, Undo2 } from "lucide-react";
-import { saveEntry, deleteEntry } from "@/app/actions/entries";
+import { TextSelection } from "@tiptap/pm/state";
+import { Bold, CircleAlert, CircleCheck, Clock3, Code, Eraser, Italic, Link, List, ListOrdered, Minus, Pencil, Quote, Redo2, Strikethrough, Trash2, Underline, Undo2 } from "lucide-react";
+import { saveEntry, moveEntryToTrash } from "@/app/actions/entries";
 import { diaryExtensions } from "./editor-extensions";
+import { QuickAppearance } from "./quick-appearance";
 import { createAutosave, type SaveStatus } from "@/lib/autosave";
 import { validLink } from "@/lib/entry-validation";
+import { wallpaperStyle, wallpaperUrl, type Wallpaper } from "@/lib/wallpaper";
 
 export interface OpenEntry {
   id: string;
@@ -17,7 +20,11 @@ export interface OpenEntry {
   revision: number;
 }
 
-export interface EntryEditorHandle { flush: () => Promise<boolean> }
+export interface EntryEditorHandle {
+  flush: () => Promise<boolean>;
+  rename: () => void;
+  confirmTrash: () => void;
+}
 
 interface Draft { title: string; date: string; content: JSONContent }
 const pendingDrafts = new Map<string, { draft: Draft; revision: number }>();
@@ -25,12 +32,13 @@ export const hasPendingDrafts = () => pendingDrafts.size > 0;
 
 interface EntryEditorProps {
   entry: OpenEntry;
+  wallpaper: Wallpaper;
   navigationPending: boolean;
-  onDeleted: () => void;
+  onTrashed: (entry: { id: string; revision: number }) => void;
   ref: Ref<EntryEditorHandle>;
 }
 
-export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryEditorProps) {
+export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, ref }: EntryEditorProps) {
   const router = useRouter();
   const [recovered] = useState(() => pendingDrafts.get(entry.id));
   const [title, setTitle] = useState(recovered?.draft.title ?? entry.title);
@@ -42,6 +50,11 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
   const [linkError, setLinkError] = useState(false);
   const [formatOpen, setFormatOpen] = useState(false);
   const [navigationBlocked, setNavigationBlocked] = useState(false);
+  const [preview, setPreview] = useState<Wallpaper>();
+  const [applied, setApplied] = useState<{ before: Wallpaper; after: Wallpaper }>();
+  const appearance = preview ?? (applied?.before === wallpaper ? applied.after : wallpaper);
+  const wallpaperImage = wallpaperUrl(appearance);
+  const paperStyle = wallpaperStyle(appearance);
   const formatButton = useRef<HTMLButtonElement>(null);
   const draft = useRef<Draft>({ title, date, content: recovered?.draft.content ?? entry.content });
   const [autosave] = useState(() => createAutosave<Draft>(
@@ -65,9 +78,14 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     },
   ));
   const dialog = useRef<HTMLDialogElement>(null);
+  const appearanceDialog = useRef<HTMLDialogElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
+  const lastWallpaper = useRef(wallpaperImage);
   const linkDialog = useRef<HTMLDialogElement>(null);
   const reloadDialog = useRef<HTMLDialogElement>(null);
-  const entryMenu = useRef<HTMLDetailsElement>(null);
+  const titleField = useRef<HTMLTextAreaElement>(null);
+  const lastWritingField = useRef<HTMLElement>(null);
+  const locked = deleting || navigationPending;
 
   function stage(updates: Partial<Draft>) {
     draft.current = { ...draft.current, ...updates };
@@ -80,7 +98,8 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     content: recovered?.draft.content ?? entry.content,
     immediatelyRender: false,
     editorProps: { attributes: {
-      "aria-label": "Diary content", role: "textbox", "aria-multiline": "true", class: "diary-prose",
+      "aria-label": "Diary content", "aria-placeholder": "Start writing…",
+      role: "textbox", "aria-multiline": "true", class: "diary-prose",
     } },
     onUpdate: ({ editor }) => stage({ content: editor.getJSON() }),
   });
@@ -88,6 +107,7 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     editor,
     // The editor is available before its first transaction updates the hook's snapshot.
     selector: () => ({
+      empty: editor?.isEmpty,
       words: editor?.getText().trim().split(/\s+/).filter(Boolean).length ?? 0,
       bold: editor?.isActive("bold"), italic: editor?.isActive("italic"),
       underline: editor?.isActive("underline"), strike: editor?.isActive("strike"),
@@ -105,7 +125,15 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
       setNavigationBlocked(!saved);
       return saved;
     },
-  }), [autosave]);
+    rename() {
+      if (locked) return;
+      titleField.current?.focus();
+      titleField.current?.select();
+    },
+    confirmTrash() {
+      if (!locked) dialog.current?.showModal();
+    },
+  }), [autosave, locked]);
   useEffect(() => {
     if (recovered) autosave.stage(recovered.draft);
   }, [autosave, recovered]);
@@ -114,6 +142,14 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
   useEffect(() => {
     if (savedRevision !== null && savedRevision !== entry.revision) router.refresh();
   }, [savedRevision, entry.revision, router]);
+
+  useEffect(() => {
+    if (lastWallpaper.current === wallpaperImage) return;
+    lastWallpaper.current = wallpaperImage;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = paper.current?.animate({ "--wallpaper-fade": ["1", "0"] }, 180);
+    return () => animation?.cancel();
+  }, [wallpaperImage]);
 
   useEffect(() => {
     function keyboardSave(event: KeyboardEvent) {
@@ -129,7 +165,6 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     };
   }, [autosave]);
 
-  const locked = deleting || navigationPending;
   // Changing editability must not stage an autosave or advance the entry revision.
   useEffect(() => { editor?.setEditable(!locked, false); }, [editor, locked]);
 
@@ -138,14 +173,14 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     setActionError("");
     try {
       if (autosave.dirty() && !(await autosave.flush())) {
-        setActionError("Resolve the unsaved changes before deleting this entry.");
+        setActionError("Resolve the unsaved changes before moving this entry to Trash.");
         return;
       }
-      const result = await deleteEntry(entry.id, autosave.revision());
+      const result = await moveEntryToTrash(entry.id, autosave.revision());
       if (result.error) setActionError(result.error);
-      else onDeleted();
+      else if (result.entry) onTrashed(result.entry);
     } catch {
-      setActionError("Deletion could not be confirmed. Reload to verify.");
+      setActionError("The move to Trash could not be confirmed. Reload to verify.");
     } finally {
       setDeleting(false);
       dialog.current?.close();
@@ -166,6 +201,8 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
     saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", conflict: "The saved version changed while you were editing.",
   }[status.kind];
   const needsRecovery = status.kind === "error" || status.kind === "conflict";
+  const StatusIcon = needsRecovery ? CircleAlert : status.kind === "saved" ? CircleCheck : Clock3;
+  const words = editorState?.words ?? 0;
 
   return (
     <article className="diary-editor" aria-label="Writing workspace">
@@ -214,52 +251,71 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
             </div>
             <div className="editor-tool-group" role="group" aria-label="Editing">
               <Tool label="Redo" icon={Redo2} disabled={!editorState?.redo} run={() => editor?.chain().focus().redo().run()} />
-              <Tool label="Clear formatting" icon={Eraser} run={() => editor?.chain().focus().unsetAllMarks().clearNodes().run()} />
+              <Tool label="Clear formatting" icon={Eraser} run={() => {
+                if (!editor) return;
+                const commands = editor.chain().focus();
+                const { empty, $from } = editor.state.selection;
+                const hasCaret = empty && $from.parent.isTextblock;
+                if (hasCaret) {
+                  commands.setTextSelection({ from: $from.start(), to: $from.end() });
+                }
+                commands.unsetAllMarks({ ignoreClearable: true }).clearNodes();
+                if (hasCaret) {
+                  commands.command(({ tr }) => {
+                    tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.pos))));
+                    return true;
+                  });
+                }
+                commands.run();
+              }} />
             </div>
           </div>
         </fieldset>
-        <details className="editor-entry-menu" ref={entryMenu} onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-        }} onKeyDown={(event) => {
-          if (event.key === "Escape" && event.currentTarget.open) {
-            event.preventDefault();
-            event.currentTarget.open = false;
-            event.currentTarget.querySelector("summary")?.focus();
-          }
-        }}>
-          <summary title="Entry menu">
-            <Ellipsis size={20} aria-hidden="true" /><span className="sr-only">Entry menu</span>
-          </summary>
-          <div>
-            <button type="button" disabled={locked} onClick={() => {
-              if (entryMenu.current) {
-                entryMenu.current.open = false;
-                entryMenu.current.querySelector("summary")?.focus();
-              }
-              dialog.current?.showModal();
-            }}><Trash2 size={16} aria-hidden="true" /> Delete entry</button>
-          </div>
-        </details>
+        <button type="button" className="editor-appearance" title="Notebook appearance"
+          aria-label="Notebook appearance" disabled={locked} onClick={() => appearanceDialog.current?.showModal()}>
+          <Pencil size={17} aria-hidden="true" />
+        </button>
+        <button type="button" className="editor-appearance" title="Move to Trash" aria-label="Move to Trash"
+          disabled={locked} onClick={() => dialog.current?.showModal()}>
+          <Trash2 size={17} aria-hidden="true" />
+        </button>
       </div>
-      <div className="editor-paper">
-        <div className="editor-page">
-          <input id="diary-entry-title" className="entry-title" aria-label="Entry title" placeholder="Untitled entry"
-            value={title} maxLength={200} disabled={locked} onChange={(event) => {
-              setTitle(event.target.value);
-              stage({ title: event.target.value });
+      <div ref={paper} className="editor-paper paper-texture" data-paper-texture={appearance.texture}
+        data-wallpaper={Boolean(wallpaperImage)} data-wallpaper-source={appearance.source} style={{
+          ...paperStyle,
+          backgroundImage: `linear-gradient(var(--paper-fade-color), var(--paper-fade-color))${paperStyle.backgroundImage ? `, ${paperStyle.backgroundImage}` : ""}`,
+          backgroundSize: `100% 100%${paperStyle.backgroundSize ? `, ${paperStyle.backgroundSize}` : ""}`,
+          backgroundPosition: wallpaperImage ? `center, center, var(--wallpaper-x, center) ${appearance.position}` : "center",
+        }}>
+        <div className="editor-page" onFocus={(event) => { lastWritingField.current = event.target; }}>
+          <textarea ref={titleField} id="diary-entry-title" className="entry-title" aria-label="Entry title" placeholder="Untitled entry"
+            rows={1} value={title} maxLength={200} disabled={locked}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                editor?.commands.focus("start");
+              }
+            }}
+            onChange={(event) => {
+              const nextTitle = event.target.value.replace(/\n/g, " ");
+              setTitle(nextTitle);
+              stage({ title: nextTitle });
             }} />
           <input className="entry-date" aria-label="Diary date" type="date" value={date}
             disabled={locked} onChange={(event) => {
               setDate(event.target.value);
               stage({ date: event.target.value });
             }} />
-          <EditorContent editor={editor} className="entry-content" />
+          <div className="entry-body">
+            {editorState?.empty && <span className="entry-placeholder" aria-hidden="true">Start writing…</span>}
+            <EditorContent editor={editor} className="entry-content" />
+          </div>
         </div>
       </div>
       <footer className="editor-footer" data-recovery={needsRecovery}>
-        <span className="editor-footer-word-count">{editorState?.words ?? 0} words</span>
-        <div className="editor-save-status">
-          <span role="status">{statusText}</span>
+        <span className="editor-footer-word-count">{words} {words === 1 ? "word" : "words"}</span>
+        <div className="editor-save-status" data-status={status.kind}>
+          <span role="status"><StatusIcon size={15} aria-hidden="true" />{statusText}</span>
           {needsRecovery && navigationBlocked &&
             <p role="alert">Resolve the unsaved changes before leaving this entry.</p>}
         </div>
@@ -274,6 +330,14 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
         </div>
       </footer>
       {actionError && <p role="alert" className="workspace-message">{actionError}</p>}
+      <QuickAppearance dialog={appearanceDialog} draft={appearance} onPreview={setPreview}
+        onApplied={(next) => setApplied({ before: wallpaper, after: next })}
+        onClose={() => {
+          setPreview(undefined);
+          if (lastWritingField.current && lastWritingField.current !== editor?.view.dom) {
+            lastWritingField.current.focus({ preventScroll: true });
+          } else editor?.commands.focus(undefined, { scrollIntoView: false });
+        }} />
       <dialog ref={linkDialog} className="workspace-dialog" aria-labelledby="link-title">
         <h2 id="link-title">Entry link</h2>
         <form onSubmit={(event) => {
@@ -301,13 +365,14 @@ export function EntryEditor({ entry, navigationPending, onDeleted, ref }: EntryE
           <button className="workspace-button primary" type="submit">{link.trim() ? "Apply link" : "Remove link"}</button>
         </form>
       </dialog>
-      <dialog ref={dialog} className="workspace-dialog" aria-labelledby="delete-title">
-        <h2 id="delete-title">Delete this entry?</h2>
-        <p>This permanently removes the entry from your diary.</p>
+      <dialog ref={dialog} className="workspace-dialog" aria-labelledby="delete-title"
+        onCancel={(event) => { if (deleting) event.preventDefault(); }}>
+        <h2 id="delete-title">Move this entry to Trash?</h2>
+        <p>You can restore it from Trash.</p>
         <form method="dialog">
-          <button className="workspace-button" value="cancel" autoFocus>Cancel</button>
+          <button className="workspace-button" value="cancel" disabled={deleting} autoFocus>Cancel</button>
           <button type="button" className="workspace-button destructive" disabled={deleting}
-            onClick={() => void remove()}>Delete entry</button>
+            onClick={() => void remove()}>Move to Trash</button>
         </form>
       </dialog>
       <dialog ref={reloadDialog} className="workspace-dialog" aria-labelledby="reload-title">
