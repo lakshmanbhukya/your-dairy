@@ -380,6 +380,12 @@ main.diary-empty {
   }
 }
 .diary-empty p, .workspace-hint { color: var(--muted-foreground); }
+.diary-resume-title {
+  max-width: min(100%, 32rem);
+  overflow-wrap: anywhere;
+}
+.diary-home-actions { justify-content: center; }
+.diary-home-actions .workspace-button { min-height: 44px; }
 .diary-empty h1, .wallpaper-settings h1 {
   font: 600 2rem/1.25 var(--font-lora), Georgia, serif;
 }

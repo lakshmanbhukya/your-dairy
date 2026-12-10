@@ -29,7 +29,7 @@ export async function readWallpaper(supabase: Supabase, userId: string): Promise
   };
 }
 
-export async function loadDiary(search: DiarySearch, id?: string) {
+export async function loadDiary(search: DiarySearch, { id, home = false }: { id?: string; home?: boolean } = {}) {
   const identity = await getIdentity();
   if (!identity) redirect("/login");
   if (id && !entryId.safeParse(id).success) notFound();
@@ -54,8 +54,16 @@ export async function loadDiary(search: DiarySearch, id?: string) {
   }
   const entryRequest = id ? supabase.from("entries").select("id,title,entry_date,content,revision")
     .eq("user_id", userId).eq("id", id).is("deleted_at", null).maybeSingle() : null;
-  const [list, entry, wallpaper] = await Promise.all([listing, entryRequest, readWallpaper(supabase, userId)]);
-  if (list.error || entry?.error) throw new Error("Diary entries could not be loaded.");
+  const resumeRequest = home && !query && offset === 0
+    ? supabase.from("entries").select("id,title")
+      .eq("user_id", userId).is("deleted_at", null)
+      .order("updated_at", { ascending: false }).order("id", { ascending: false })
+      .limit(1).maybeSingle()
+    : null;
+  const [list, entry, wallpaper, resume] = await Promise.all([
+    listing, entryRequest, readWallpaper(supabase, userId), resumeRequest,
+  ]);
+  if (list.error || entry?.error || resume?.error) throw new Error("Diary entries could not be loaded.");
   if (id && !entry?.data) notFound();
   const entries = list.data ?? [];
   const href = (page: number) => {
@@ -66,6 +74,7 @@ export async function loadDiary(search: DiarySearch, id?: string) {
   return {
     entries: entries.slice(0, pageSize),
     entry: entry?.data ? { ...entry.data, content: entry.data.content as JSONContent } : undefined,
+    resumeEntry: resume?.data ?? undefined,
     query,
     page: offset + 1,
     wallpaper,

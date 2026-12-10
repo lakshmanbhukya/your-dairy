@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useClerk } from "@clerk/nextjs";
@@ -18,6 +19,7 @@ import { wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
 interface WorkspaceProps {
   entries: EntrySummary[];
   entry?: OpenEntry;
+  resumeEntry?: Pick<EntrySummary, "id" | "title">;
   query: string;
   page?: number;
   wallpaper: Wallpaper;
@@ -29,7 +31,7 @@ interface WorkspaceProps {
 
 let newlyCreatedEntryId: string | undefined;
 
-export function DiaryWorkspace({ entry, wallpaper, settings, trash, ...list }: WorkspaceProps) {
+export function DiaryWorkspace({ entry, resumeEntry, wallpaper, settings, trash, ...list }: WorkspaceProps) {
   const { signOut } = useClerk();
   const router = useRouter();
   const showUndo = useTrashUndo();
@@ -122,11 +124,26 @@ export function DiaryWorkspace({ entry, wallpaper, settings, trash, ...list }: W
             <section className="diary-empty" style={wallpaperStyle(wallpaper)}>
               <Image className="diary-empty-illustration" src={diaryWriting}
                 alt="A fountain pen writing in an open diary" loading="eager" unoptimized />
-              <h1>{emptyDiary ? "A quiet place to write" : "Choose an entry"}</h1>
-              <p>{list.query ? "Select a matching entry or start a new one." :
-                emptyDiary ? "Your first entry starts here." : "Open an entry or start a new one."}</p>
-              {emptyDiary && <button type="button" className="workspace-button primary" onClick={create}
-                disabled={working || transition}>New entry</button>}
+              <h1>{emptyDiary || resumeEntry ? "A quiet place to write" : "Choose an entry"}</h1>
+              {resumeEntry ? (
+                <p className="diary-resume-title">{resumeEntry.title.trim() || "Untitled entry"}</p>
+              ) : (
+                <p>{list.query ? "Select a matching entry or start a new one." :
+                  emptyDiary ? "Your first entry starts here." : "Open an entry or start a new one."}</p>
+              )}
+              {(emptyDiary || resumeEntry) && (
+                <div className="workspace-actions diary-home-actions">
+                  {resumeEntry && (
+                    <Link className="workspace-button primary" href={`/entries/${resumeEntry.id}`} prefetch={false}
+                      onNavigate={(event) => {
+                        event.preventDefault();
+                        navigate(`/entries/${resumeEntry.id}`);
+                      }}>Continue writing</Link>
+                  )}
+                  <button type="button" className={resumeEntry ? "workspace-button" : "workspace-button primary"}
+                    onClick={create} disabled={working || transition}>New entry</button>
+                </div>
+              )}
             </section>
           )}
         </div>

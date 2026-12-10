@@ -106,6 +106,39 @@ async function chooseProfileAction(scope: Page | Locator, name: "Settings" | "Tr
   await scope.getByRole(name === "Sign out" ? "button" : "link", { name, exact: true }).click();
 }
 
+test("continues the most recently edited entry from the diary home", async ({ page, diary }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await diary.signIn();
+  const home = page.getByRole("main");
+  const resume = home.getByRole("link", { name: "Continue writing" });
+  await expect(resume).toHaveCount(0);
+
+  const [oldest] = await seedEntries(diary, 31);
+  await page.goto(`/entries/${oldest}`);
+  await page.getByRole("textbox", { name: "Entry title" }).fill("A backdated entry revisited");
+  await page.getByRole("link", { name: "My Diary", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/entries$/);
+  await expect(resume).toHaveAttribute("href", `/entries/${oldest}`);
+  await expect(home.getByText("A backdated entry revisited", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Entry list" }).getByText("A backdated entry revisited")).toHaveCount(0);
+  await screenshot(page, testInfo, "diary-home-desktop.png");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(resume).toBeInViewport();
+  await expect(home.getByRole("button", { name: "New entry" })).toBeInViewport();
+  await screenshot(page, testInfo, "diary-home-mobile.png");
+  await resume.click();
+  await expect(page).toHaveURL(new RegExp(`/entries/${oldest}$`));
+  await expect(page.getByRole("textbox", { name: "Entry title" })).toHaveValue("A backdated entry revisited");
+
+  await page.getByRole("button", { name: "Entries", exact: true }).click();
+  await page.getByRole("link", { name: "My Diary", exact: true }).click();
+  await home.getByRole("button", { name: "New entry" }).click();
+  await expect(page.getByRole("textbox", { name: "Entry title" })).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Entry title" })).toHaveValue("");
+});
+
 test("writes and exports a diary entry and switches workspace layouts", async ({ page, diary }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const testTitle = `A fictional diary entry ${randomUUID().slice(0, 8)}`;

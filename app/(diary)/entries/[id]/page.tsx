@@ -6,6 +6,6 @@ export default async function EntryPage({ params, searchParams }: {
   searchParams: Promise<DiarySearch>;
 }) {
   const [{ id }, search] = await Promise.all([params, searchParams]);
-  const diary = await loadDiary(search, id);
+  const diary = await loadDiary(search, { id });
   return <DiaryWorkspace {...diary} />;
 }
