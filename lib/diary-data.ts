@@ -41,7 +41,7 @@ export async function loadDiary(search: DiarySearch, id?: string) {
     ? Math.max(0, Number(search.page) - 1) : 0;
   const pageSize = 30;
   let listing = supabase.from("entries")
-    .select("id,title,entry_date,preview")
+    .select("id,title,entry_date")
     .eq("user_id", userId)
     .is("deleted_at", null)
     .order("entry_date", { ascending: false })
@@ -64,9 +64,7 @@ export async function loadDiary(search: DiarySearch, id?: string) {
     return `/entries?${params}`;
   };
   return {
-    entries: entries.slice(0, pageSize).map(({ preview, ...summary }) => ({
-      ...summary, content_text: preview,
-    })),
+    entries: entries.slice(0, pageSize),
     entry: entry?.data ? { ...entry.data, content: entry.data.content as JSONContent } : undefined,
     query,
     page: offset + 1,

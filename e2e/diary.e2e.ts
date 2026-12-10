@@ -101,6 +101,11 @@ function expectPrivateWallpaper(locator: Locator) {
     getComputedStyle(element).backgroundImage.includes("/diary-backgrounds/"))).toBe(true);
 }
 
+async function chooseProfileAction(scope: Page | Locator, name: "Settings" | "Trash" | "Sign out") {
+  await scope.getByLabel("Profile menu", { exact: true }).filter({ visible: true }).click();
+  await scope.getByRole(name === "Sign out" ? "button" : "link", { name, exact: true }).click();
+}
+
 test("writes and exports a diary entry and switches workspace layouts", async ({ page, diary }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const testTitle = `A fictional diary entry ${randomUUID().slice(0, 8)}`;
@@ -112,7 +117,9 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await page.reload();
 
   const navigation = page.getByRole("complementary", { name: "Diary navigation" });
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(navigation.getByRole("link", { name: "Settings", exact: true })).toBeHidden();
+  await expect(navigation.getByRole("link", { name: "Trash", exact: true })).toBeHidden();
+  await chooseProfileAction(navigation, "Settings");
   const wallpaperInput = page.getByLabel("Wallpaper image");
   const wallpaperAlert = page.getByRole("alert").filter({ hasText: "Choose an image under 2 MB." });
   await wallpaperInput.setInputFiles({ name: "test.png", mimeType: "image/png", buffer: Buffer.alloc(2_000_000) });
@@ -121,7 +128,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await wallpaperInput.setInputFiles({ name: "test.png", mimeType: "image/png", buffer: Buffer.alloc(1_999_999) });
   await expect(wallpaperAlert).toHaveCount(0);
   await expect(wallpaperInput).toHaveValue(/test\.png$/);
-  await page.getByRole("link", { name: "All entries", exact: true }).click();
+  await navigation.getByRole("link", { name: "My Diary", exact: true }).click();
 
   const entryList = page.getByRole("region", { name: "Entry list" });
   await navigation.getByRole("button", { name: "New entry" }).click();
@@ -173,6 +180,8 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
 
   await expect(entryList.getByRole("heading", { name: "February 2026" })).toBeVisible();
   const selected = entryList.getByRole("link", { name: new RegExp(testTitle) });
+  await expect(selected.locator("time")).toBeVisible();
+  await expect(selected).not.toContainText("The diary saved these words.");
   await navigation.getByRole("link", { name: "Next", exact: true }).click();
   await expect(page).toHaveURL(/\/entries\/[\da-f-]+\?page=2$/);
   await expect(selected).toHaveAttribute("aria-current", "page");
@@ -205,6 +214,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await page.keyboard.press("Control+Shift+F");
   await expect(navigation).toBeHidden();
   await expect(entryList).toBeHidden();
+  await expect(page.locator(".diary-workspace-tools")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Exit focus mode" })).toBeVisible();
   await expect.poll(() => paper.evaluate((element) => element.scrollTop)).toBe(200);
   await paper.evaluate((element) => { element.scrollTop = 0; });
@@ -248,7 +258,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.getByRole("button", { name: "Entries", exact: true }).click();
-  await drawer.getByRole("link", { name: "Settings" }).click();
+  await chooseProfileAction(drawer, "Settings");
   const downloading = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export diary (JSON)", exact: true }).click();
   const file = await downloading;
@@ -330,7 +340,7 @@ test("creates the first entry and restores it from Trash on desktop and mobile",
     await screenshot(page, testInfo, `first-entry-${device}.png`);
     const entryUrl = page.url();
     if (device === "mobile") await page.getByRole("button", { name: "Entries", exact: true }).click();
-    await page.getByRole("button", { name: "Sign out" }).click();
+    await chooseProfileAction(page, "Sign out");
     await expect(page).toHaveURL(/\/login$/);
     await page.goto(entryUrl);
     await expect(page).toHaveURL(/\/login$/);
@@ -378,7 +388,9 @@ test("creates the first entry and restores it from Trash on desktop and mobile",
     await expect(page.getByRole("heading", { name: "404", exact: true })).toBeVisible();
     await page.goto("/entries?q=renamed");
     await expect(page.getByRole("region", { name: "Entry list" }).getByText("The renamed page")).toHaveCount(0);
-    await page.goto("/trash");
+    if (device === "mobile") await page.getByRole("button", { name: "Entries", exact: true }).click();
+    await chooseProfileAction(page, "Trash");
+    await expect(page).toHaveURL(/\/trash$/);
     const trashed = page.getByRole("main").getByRole("listitem").filter({ hasText: "The renamed page" });
     await expect(trashed).toBeVisible();
     await screenshot(page, testInfo, `trash-${device}.png`);
@@ -396,7 +408,7 @@ test("creates the first entry and restores it from Trash on desktop and mobile",
     await expect(trashed).toHaveCount(0);
     expect(await readEntries()).toHaveLength(0);
     if (device === "desktop") {
-      await page.getByRole("button", { name: "Sign out" }).click();
+      await chooseProfileAction(page, "Sign out");
       await expect(page).toHaveURL(/\/login$/);
     }
   }
@@ -435,10 +447,11 @@ test("preserves the draft through a failed save, retry, and two-tab conflict", a
   await page.keyboard.press("Control+s");
   await expect(status).toContainText(/Connection lost|could not be saved/);
   const otherEntry = entries.getByRole("link", { name: /Export sample 2/ });
-  const settings = page.getByRole("link", { name: "Settings", exact: true });
-  const signOut = page.getByRole("button", { name: "Sign out" });
-  for (const destination of [otherEntry, settings, signOut]) {
-    await destination.click();
+  const switchEntry = () => otherEntry.click();
+  const openSettings = () => chooseProfileAction(page, "Settings");
+  const signOut = () => chooseProfileAction(page, "Sign out");
+  for (const navigate of [switchEntry, openSettings, signOut]) {
+    await navigate();
     await expect(page.locator(".editor-footer").getByRole("alert")).toContainText("Resolve the unsaved changes");
     await expect(page).toHaveURL(entryUrl);
     await expect(body).toHaveText("The draft survived a failed request.");
@@ -461,9 +474,9 @@ test("preserves the draft through a failed save, retry, and two-tab conflict", a
 
   const otherPath = await otherEntry.getAttribute("href");
   expect(otherPath).toMatch(/^\/entries\//);
-  for (const [destination, expectedUrl, text] of [
-    [otherEntry, otherPath!, "Saved before switching entries."],
-    [settings, "/settings", "Saved before opening Settings."],
+  for (const [navigate, expectedUrl, text] of [
+    [switchEntry, otherPath!, "Saved before switching entries."],
+    [openSettings, "/settings", "Saved before opening Settings."],
     [signOut, "/login", "Saved before signing out."],
   ] as const) {
     // Hold the save response so navigation can only succeed after it is acknowledged.
@@ -480,7 +493,7 @@ test("preserves the draft through a failed save, retry, and two-tab conflict", a
     await page.route(entryUrl, holdSave);
     try {
       await replaceDraftBody(text);
-      await destination.click();
+      await navigate();
       expect(await Promise.race([started.then(() => true), page.waitForURL(expectedUrl).then(() => false)])).toBe(true);
       await expect(page).toHaveURL(entryUrl);
     } finally {
@@ -539,7 +552,7 @@ test("uploads, writes with, downloads, and removes a private wallpaper", async (
   const downloadPath = "/api/wallpaper";
   expect((await page.request.get(downloadPath)).status()).toBe(401);
   await diary.signIn();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await chooseProfileAction(page, "Settings");
   await expect(page).toHaveURL(/\/settings$/);
   expect((await page.request.get(downloadPath)).status()).toBe(404);
 

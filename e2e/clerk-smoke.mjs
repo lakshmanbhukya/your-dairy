@@ -101,7 +101,9 @@ async function enterCode(code = "424242", target = page) {
 }
 
 async function signOut() {
-  if (page.viewportSize().width <= 680) await page.getByRole("button", { name: "Entries", exact: true }).click();
+  const entries = page.getByRole("button", { name: "Entries", exact: true });
+  if (await entries.isVisible()) await entries.click();
+  await page.getByLabel("Profile menu", { exact: true }).filter({ visible: true }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/login$/);
 }
@@ -153,6 +155,7 @@ async function verifySignedInData() {
     await expect(saveStatus).toHaveText("All changes saved");
     await screenshot("saved-entry-desktop");
 
+    await page.getByLabel("Profile menu", { exact: true }).filter({ visible: true }).click();
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await page.getByLabel("Wallpaper image").setInputFiles({ name: "test.png", mimeType: "image/png", buffer: pixel });
     await page.getByRole("button", { name: "Save settings" }).click();

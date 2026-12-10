@@ -112,6 +112,9 @@ button:disabled {
 
 .diary-shell {
   --diary-sidebar-width: clamp(250px, 21vw, 300px);
+  --focus-exit-size: 36px;
+  --focus-exit-inset: .75rem;
+  position: relative;
   display: flex;
   height: 100vh;
   height: 100dvh;
@@ -174,49 +177,30 @@ button:disabled {
   margin-top: 20px;
 }
 
-.diary-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 12px 0;
-}
-
-.diary-nav a, .diary-sign-out {
-  display: flex;
-  min-height: 42px;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  text-decoration: none;
-}
-
-.diary-nav a:hover, .diary-nav a[aria-current="page"] {
-  color: var(--accent-foreground);
-  background: var(--accent);
-}
-
-.diary-nav a {
-  gap: .35rem;
-  padding-inline: .45rem;
-  font-size: .875rem;
-  transition: background-color 160ms var(--ease-out-calm), border-color 160ms var(--ease-out-calm), color 160ms var(--ease-out-calm), box-shadow 160ms var(--ease-out-calm), transform 160ms var(--ease-out-calm);
-}
-
-.diary-nav a:active {
-  transform: scale(0.985);
-}
-
-.diary-nav a[aria-current="page"] {
-  font-weight: 600;
-}
-
-.diary-sign-out {
+.diary-profile {
+  position: relative;
   flex: none;
   align-self: flex-start;
   margin-top: 8px;
-  color: var(--muted-foreground);
+}
+
+.diary-profile summary {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.diary-profile > div {
+  position: absolute;
+  z-index: 2;
+  inset: auto auto calc(100% + .5rem) 0;
+  min-width: 9rem;
+}
+
+.diary-profile a[aria-current="page"] {
+  color: var(--accent-foreground);
+  background: var(--accent);
 }
 
 .diary-search {
@@ -224,14 +208,14 @@ button:disabled {
   min-height: 42px;
   flex: none;
   align-items: stretch;
-  margin-bottom: 8px;
+  margin-block: 12px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--background);
 }
 
-.diary-search:focus-within {
-  border-color: var(--ring);
+.diary-search:has(input:focus-visible) {
+  border-color: GrayText;
 }
 
 .diary-search button, .diary-search a {
@@ -253,6 +237,10 @@ button:disabled {
   min-width: 0;
   padding-right: 8px;
   border-radius: 4px;
+}
+
+.diary-search input:focus-visible {
+  outline: none;
 }
 
 .diary-search input::-webkit-search-cancel-button {
@@ -310,39 +298,44 @@ button:disabled {
   border-color: var(--border);
   padding-inline-end: 3rem;
   background: var(--paper);
-  box-shadow:
-    inset 3px 0 0 var(--primary),
-    0 1px 4px rgb(var(--shadow-color) / 7%);
+  box-shadow: 0 1px 4px rgb(var(--shadow-color) / 7%);
 }
 
 .diary-entry-active { position: relative; }
 .diary-entry-actions summary {
   position: absolute;
   inset: 7px 5px auto auto;
-  display: grid;
-  place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 6px;
+}
+
+:is(.diary-entry-actions, .diary-profile) summary {
+  display: grid;
+  place-items: center;
   list-style: none;
   color: var(--muted-foreground);
   cursor: pointer;
 }
-.diary-entry-actions summary::-webkit-details-marker { display: none; }
-.diary-entry-actions summary:hover, .diary-entry-actions[open] summary { background: var(--accent); }
-.diary-entry-actions > div {
+:is(.diary-entry-actions, .diary-profile) summary::-webkit-details-marker { display: none; }
+:is(.diary-entry-actions, .diary-profile) summary:hover,
+:is(.diary-entry-actions, .diary-profile)[open] summary { background: var(--accent); }
+:is(.diary-entry-actions, .diary-profile) > div {
   display: grid;
   gap: .15rem;
   width: max-content;
-  max-width: calc(100% - .5rem);
-  margin-block-start: .25rem;
-  margin-inline: auto .25rem;
   padding: .25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 .35rem 1rem color-mix(in srgb, var(--foreground) 12%, transparent);
 }
+.diary-entry-actions > div {
+  max-width: calc(100% - .5rem);
+  margin-block-start: .25rem;
+  margin-inline: auto .25rem;
+}
+
 details.diary-entry-actions[open] > div {
   animation: fadeSlideDown 160ms var(--ease-out-calm);
 }
@@ -356,7 +349,7 @@ details.diary-entry-actions[open] > div {
     transform: translateY(0);
   }
 }
-.diary-entry-actions button {
+:is(.diary-entry-actions button, .diary-profile a, .diary-profile button) {
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -364,24 +357,24 @@ details.diary-entry-actions[open] > div {
   padding: .35rem .65rem;
   border-radius: .4rem;
   text-align: left;
+  text-decoration: none;
 }
-.diary-entry-actions button:enabled:is(:hover, :focus-visible) { background: var(--accent); }
-.diary-entry-actions button:focus-visible { outline-offset: -2px; }
-.diary-entry-actions button:last-child { color: var(--destructive); }
+:is(.diary-entry-actions button:enabled, .diary-profile a, .diary-profile button:enabled):is(:hover, :focus-visible) {
+  background: var(--accent);
+}
+:is(.diary-entry-actions button, .diary-profile a, .diary-profile button):focus-visible { outline-offset: -2px; }
+:is(.diary-entry-actions button:last-child, .diary-profile button) { color: var(--destructive); }
 
-.diary-entry-title, .diary-entry-preview {
+.diary-entry-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.diary-entry-title {
   font-size: 15px;
   font-weight: 600;
 }
 
-.diary-entry-list time, .diary-entry-preview {
+.diary-entry-list time {
   color: var(--muted-foreground);
   font-size: 12px;
 }
@@ -438,8 +431,14 @@ details.diary-entry-actions[open] > div {
   margin-block-start: .5rem;
 }
 
-.diary-shell[data-focus-mode="true"] .diary-workspace-tools {
-  display: flex;
+.diary-exit-focus {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: .5rem;
+  inset-inline-end: var(--focus-exit-inset);
+  width: var(--focus-exit-size);
+  min-height: var(--focus-exit-size);
+  border-radius: 50%;
 }
 
 .diary-drawer {
@@ -513,7 +512,6 @@ details.diary-entry-actions[open] > div {
 
 @media (prefers-reduced-motion: reduce) {
   .ui-button,
-  .diary-nav a,
   .diary-entry-list a,
   .diary-drawer,
   .diary-drawer::backdrop {
@@ -521,7 +519,6 @@ details.diary-entry-actions[open] > div {
   }
 
   .ui-button:active:not(:disabled),
-  .diary-nav a:active,
   .diary-entry-list a:active {
     transform: none;
   }

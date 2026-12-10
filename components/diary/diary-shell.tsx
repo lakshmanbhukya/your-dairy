@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   EllipsisVertical,
-  FileText,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
@@ -13,6 +12,7 @@ import {
   Search,
   Settings,
   Trash2,
+  UserRound,
   X,
 } from "lucide-react";
 import Image from "next/image";
@@ -25,23 +25,24 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type FocusEvent,
   type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
 
 import { Button } from "@/components/ui/button";
 
-type EntrySummary = {
+export type EntrySummary = {
   id: string;
   title: string;
   entry_date: string;
-  content_text: string;
 };
 
 type DiaryShellProps = {
   entries: EntrySummary[];
-  activeEntry?: Pick<EntrySummary, "id" | "title" | "entry_date">;
+  activeEntry?: EntrySummary;
   query: string;
   page?: number;
   nextPage?: string;
@@ -102,6 +103,24 @@ function entryHref(path: string, query: string, page?: number) {
   return params.size ? `${path}?${params}` : path;
 }
 
+function dismissOnBlur(event: FocusEvent<HTMLDetailsElement>) {
+  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+}
+
+function dismissOnEscape(event: ReactKeyboardEvent<HTMLDetailsElement>) {
+  if (event.key !== "Escape" || !event.currentTarget.open) return;
+  event.preventDefault();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector("summary")?.focus();
+}
+
+function closeProfile(item: HTMLElement) {
+  const profile = item.closest("details");
+  if (!profile) return;
+  profile.open = false;
+  if (!profile.closest("dialog")) profile.querySelector("summary")?.focus();
+}
+
 export function DiaryShell({
   entries,
   activeEntry,
@@ -140,7 +159,7 @@ export function DiaryShell({
   const focusMode = useSyncExternalStore(subscribeToFocusMode, readFocusMode, () => false);
   const activeId = activeEntry?.id;
   const visibleEntries = activeEntry && !entries.some(({ id }) => id === activeEntry.id)
-    ? [...entries, { ...activeEntry, content_text: "" }].sort((a, b) => b.entry_date.localeCompare(a.entry_date))
+    ? [...entries, activeEntry].sort((a, b) => b.entry_date.localeCompare(a.entry_date))
     : entries;
   const months = Map.groupBy(visibleEntries, ({ entry_date }) => entry_date.slice(0, 7));
   const listMessage = query ? "No entries match your search."
@@ -219,6 +238,11 @@ export function DiaryShell({
     onNavigate(`${targetPath}${search}`);
   }
 
+  function followProfileLink(event: MouseEvent<HTMLAnchorElement>) {
+    followLink(event);
+    if (event.defaultPrevented) closeProfile(event.currentTarget);
+  }
+
   function searchEntries(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -242,7 +266,7 @@ export function DiaryShell({
       <aside className="diary-sidebar" aria-label="Diary navigation">
         <div className="diary-brand">
           <Link className="diary-brand-link" href="/entries" prefetch={false} onClick={(event) => followLink(event)}>
-            <Image src="/icon.svg" width={36} height={36} alt="" unoptimized />
+            <Image src="/icon.svg" width={48} height={48} alt="" unoptimized />
             <span>My Diary</span>
           </Link>
           {mobile ? (
@@ -272,31 +296,6 @@ export function DiaryShell({
           <Plus size={19} aria-hidden="true" />
           New entry
         </Button>}
-        <nav className="diary-nav" aria-label="Diary">
-          <Link
-            href="/entries"
-            prefetch={false}
-            aria-current={outsideEntries ? undefined : "page"}
-            onClick={(event) => followLink(event)}
-          >
-            <FileText size={18} aria-hidden="true" />
-            All entries
-          </Link>
-          <Link
-            href="/settings"
-            prefetch={false}
-            aria-current={settingsActive ? "page" : undefined}
-            onClick={(event) => followLink(event)}
-          >
-            <Settings size={18} aria-hidden="true" />
-            Settings
-          </Link>
-          <Link href="/trash" prefetch={false} aria-current={trashActive ? "page" : undefined}
-            onClick={(event) => followLink(event)}>
-            <Trash2 size={18} aria-hidden="true" />
-            Trash
-          </Link>
-        </nav>
         <form className="diary-search" action="/entries" onSubmit={searchEntries}>
           <button className="diary-search-submit" type="submit" aria-label="Search">
             <Search size={18} aria-hidden="true" />
@@ -342,19 +341,9 @@ export function DiaryShell({
                     >
                       <span className="diary-entry-title">{entry.title.trim() || "Untitled"}</span>
                       <time dateTime={entry.entry_date}>{entryDateFormatter.format(new Date(entry.entry_date))}</time>
-                      {entry.content_text.trim() && (
-                        <span className="diary-entry-preview">{entry.content_text.trim()}</span>
-                      )}
                     </Link>
                     {activeId === entry.id && (
-                      <details className="diary-entry-actions" onBlur={(event) => {
-                        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-                      }} onKeyDown={(event) => {
-                        if (event.key !== "Escape" || !event.currentTarget.open) return;
-                        event.preventDefault();
-                        event.currentTarget.open = false;
-                        event.currentTarget.querySelector("summary")?.focus();
-                      }}>
+                      <details className="diary-entry-actions" onBlur={dismissOnBlur} onKeyDown={dismissOnEscape}>
                         <summary aria-label="Entry menu" title="Entry menu">
                           <EllipsisVertical size={18} aria-hidden="true" />
                         </summary>
@@ -395,10 +384,28 @@ export function DiaryShell({
             )}
           </nav>
         )}
-        <Button className="diary-sign-out" variant="ghost" disabled={pending}
-          onClick={() => { closeDrawer(); onSignOut(); }}>
-          <LogOut size={18} aria-hidden="true" /> Sign out
-        </Button>
+        <details className="diary-profile" onBlur={dismissOnBlur} onKeyDown={dismissOnEscape}>
+          <summary aria-label="Profile menu" title="Profile menu">
+            <UserRound size={19} aria-hidden="true" />
+          </summary>
+          <div>
+            <Link href="/settings" prefetch={false} aria-current={settingsActive ? "page" : undefined}
+              onClick={followProfileLink}>
+              <Settings size={16} aria-hidden="true" /> Settings
+            </Link>
+            <Link href="/trash" prefetch={false} aria-current={trashActive ? "page" : undefined}
+              onClick={followProfileLink}>
+              <Trash2 size={16} aria-hidden="true" /> Trash
+            </Link>
+            <button type="button" disabled={pending} onClick={(event) => {
+              closeProfile(event.currentTarget);
+              closeDrawer();
+              onSignOut();
+            }}>
+              <LogOut size={16} aria-hidden="true" /> Sign out
+            </button>
+          </div>
+        </details>
       </aside>
     );
   }
@@ -410,31 +417,25 @@ export function DiaryShell({
       </div>
 
       <main className="diary-workspace">
-        <div className="diary-workspace-tools">
-          {focusMode ? (
-            <Button ref={revealPanels} variant="outline" onClick={() => toggleFocusMode(false)}>
-              <PanelLeftOpen size={17} aria-hidden="true" /> Exit focus mode
+        {focusMode ? (
+          <Button ref={revealPanels} className="diary-exit-focus" variant="outline" size="icon"
+            aria-label="Exit focus mode" title="Exit focus mode (Esc)" onClick={() => toggleFocusMode(false)}>
+            <X size={16} aria-hidden="true" />
+          </Button>
+        ) : (
+          <div className="diary-workspace-tools">
+            <Button ref={showDrawer} variant="outline" onClick={() => {
+              drawer.current?.showModal();
+              revealSelection(drawer.current);
+            }}>
+              <PanelLeftOpen size={17} aria-hidden="true" /> Entries
             </Button>
-          ) : (
-            <>
-              <Button ref={showDrawer} variant="outline" onClick={() => {
-                drawer.current?.showModal();
-                revealSelection(drawer.current);
-              }}>
-                <PanelLeftOpen size={17} aria-hidden="true" /> Entries
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Enter focus mode"
-                title="Enter focus mode"
-                onClick={() => toggleFocusMode(true)}
-              >
-                <PanelLeftClose size={18} aria-hidden="true" />
-              </Button>
-            </>
-          )}
-        </div>
+            <Button variant="ghost" size="icon" aria-label="Enter focus mode" title="Enter focus mode"
+              onClick={() => toggleFocusMode(true)}>
+              <PanelLeftClose size={18} aria-hidden="true" />
+            </Button>
+          </div>
+        )}
         {children}
       </main>
 

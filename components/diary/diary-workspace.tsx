@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { useClerk } from "@clerk/nextjs";
-import { DiaryShell } from "./diary-shell";
+import { DiaryShell, type EntrySummary } from "./diary-shell";
 import { EntryEditor, hasPendingDrafts, type EntryEditorHandle, type OpenEntry } from "./entry-editor";
 import { WallpaperSettings } from "./wallpaper-settings";
 import { TrashView } from "./trash-view";
@@ -15,7 +15,7 @@ import { localDiaryDate } from "@/lib/entry-validation";
 import { wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
 
 interface WorkspaceProps {
-  entries: { id: string; title: string; entry_date: string; content_text: string }[];
+  entries: EntrySummary[];
   entry?: OpenEntry;
   query: string;
   page?: number;

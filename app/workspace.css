@@ -23,6 +23,9 @@
   border-bottom: 1px solid var(--border);
 }
 .editor-toolbar { align-items: flex-start; flex-wrap: nowrap; }
+.diary-shell[data-focus-mode="true"] .editor-toolbar {
+  padding-inline-end: calc(var(--focus-exit-inset) + var(--focus-exit-size) + .4rem);
+}
 .editor-formatting {
   display: flex;
   flex: 1;
