@@ -37,13 +37,19 @@
 .editor-format-options { display: contents; }
 .editor-formatting .editor-format-toggle { display: none; }
 :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select {
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%236e5a51' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   min-width: 0;
   min-height: 2.75rem;
   padding: .4rem .75rem;
+  padding-inline-end: 2.25rem;
+  appearance: none;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--surface) var(--select-chevron) right .75rem center / 1rem no-repeat;
   color: var(--foreground);
+}
+:is(.editor-formatting, .quick-appearance, .wallpaper-settings) select:dir(rtl) {
+  background-position: left .75rem center;
 }
 :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select:enabled:hover {
   border-color: var(--primary);
@@ -55,6 +61,12 @@
   :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select::picker(select) {
     appearance: base-select;
   }
+  :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select {
+    align-items: center;
+    column-gap: .75rem;
+    padding-inline-end: .75rem;
+    background-image: none;
+  }
   :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select::picker(select) {
     margin-block: .25rem;
     padding: .25rem;
@@ -65,8 +77,12 @@
     box-shadow: 0 .35rem 1rem color-mix(in srgb, var(--foreground) 12%, transparent);
   }
   :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select::picker-icon {
-    margin-inline-start: .5rem;
-    color: var(--muted-foreground);
+    content: "";
+    flex: none;
+    inline-size: 1rem;
+    block-size: 1rem;
+    margin-inline-start: auto;
+    background: var(--select-chevron) center / contain no-repeat;
   }
   :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select:open::picker-icon {
     rotate: 180deg;
@@ -87,6 +103,15 @@
     margin-inline-start: auto;
   }
 }
+
+@media (forced-colors: active) {
+  :is(.editor-formatting, .quick-appearance, .wallpaper-settings) select {
+    appearance: auto;
+    padding-inline-end: .75rem;
+    background-image: none;
+  }
+}
+
 .editor-tool-group {
   display: flex;
   align-items: center;
