@@ -345,6 +345,7 @@
   flex: 1;
   min-height: 15rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-content: center;
   justify-items: center;
   gap: .85rem;
@@ -354,6 +355,10 @@
 }
 main.diary-empty {
   min-height: 100dvh;
+}
+.diary-empty-illustration {
+  width: min(100%, 36rem, 80dvh);
+  height: auto;
 }
 .diary-loading-icon {
   color: var(--primary);

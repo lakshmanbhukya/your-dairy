@@ -299,6 +299,9 @@ test("creates the first entry and restores it from Trash on desktop and mobile",
     await page.setViewportSize({ width, height });
     await diary.signIn();
     await expect(page.getByRole("heading", { name: "A quiet place to write" })).toBeVisible();
+    const illustration = page.getByRole("img", { name: "A fountain pen writing in an open diary" });
+    await expect(illustration).toBeVisible();
+    await expect.poll(() => illustration.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(480);
     const create = page.getByRole("button", { name: "New entry", exact: true });
     await expect(create).toHaveCount(1);
     await screenshot(page, testInfo, `empty-${device}.png`);

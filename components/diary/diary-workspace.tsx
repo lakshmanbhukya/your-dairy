@@ -11,6 +11,7 @@ import { TrashView } from "./trash-view";
 import { useTrashUndo } from "./trash-undo";
 import type { loadTrash } from "@/lib/diary-data";
 import { createEntry } from "@/app/actions/entries";
+import diaryWriting from "@/app/diary-writing.svg";
 import { localDiaryDate } from "@/lib/entry-validation";
 import { wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
 
@@ -119,7 +120,8 @@ export function DiaryWorkspace({ entry, wallpaper, settings, trash, ...list }: W
               startTransition(() => router.replace(next ? `/entries/${next.id}` : "/entries"));
             }} /> : (
             <section className="diary-empty" style={wallpaperStyle(wallpaper)}>
-              <Image src="/icon.svg" width={44} height={44} alt="" unoptimized />
+              <Image className="diary-empty-illustration" src={diaryWriting}
+                alt="A fountain pen writing in an open diary" loading="eager" unoptimized />
               <h1>{emptyDiary ? "A quiet place to write" : "Choose an entry"}</h1>
               <p>{list.query ? "Select a matching entry or start a new one." :
                 emptyDiary ? "Your first entry starts here." : "Open an entry or start a new one."}</p>
