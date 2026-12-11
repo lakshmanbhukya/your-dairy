@@ -154,7 +154,7 @@ button:disabled {
 .diary-brand-link {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   border-radius: 6px;
   color: var(--foreground);
   font-family: var(--font-lora, "Lora"), Georgia, serif;

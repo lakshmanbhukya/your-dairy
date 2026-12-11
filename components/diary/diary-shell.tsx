@@ -267,7 +267,7 @@ export function DiaryShell({
         <div className="diary-brand">
           <Link className="diary-brand-link" href="/entries" prefetch={false} onClick={(event) => followLink(event)}>
             <Image src="/icon.svg" width={48} height={48} alt="" unoptimized />
-            <span>My Diary</span>
+            <span>Daytrace</span>
           </Link>
           {mobile ? (
             <Button variant="ghost" size="icon" aria-label="Close diary navigation" onClick={closeDrawer}>

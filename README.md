@@ -1,4 +1,4 @@
-# My Diary
+# Daytrace
 
 A private diary with Clerk sign-in, rich-text autosave, a customizable writing background, and JSON export.
 

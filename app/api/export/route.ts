@@ -49,7 +49,7 @@ export async function GET() {
     headers: {
       "Cache-Control": "private, no-store",
       "Content-Type": "application/json; charset=utf-8",
-      "Content-Disposition": 'attachment; filename="my-diary.json"',
+      "Content-Disposition": 'attachment; filename="daytrace.json"',
     },
   });
 }

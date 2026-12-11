@@ -116,7 +116,7 @@ test("continues the most recently edited entry from the diary home", async ({ pa
   const [oldest] = await seedEntries(diary, 31);
   await page.goto(`/entries/${oldest}`);
   await page.getByRole("textbox", { name: "Entry title" }).fill("A backdated entry revisited");
-  await page.getByRole("link", { name: "My Diary", exact: true }).click();
+  await page.getByRole("link", { name: "Daytrace", exact: true }).click();
 
   await expect(page).toHaveURL(/\/entries$/);
   await expect(resume).toHaveAttribute("href", `/entries/${oldest}`);
@@ -133,7 +133,7 @@ test("continues the most recently edited entry from the diary home", async ({ pa
   await expect(page.getByRole("textbox", { name: "Entry title" })).toHaveValue("A backdated entry revisited");
 
   await page.getByRole("button", { name: "Entries", exact: true }).click();
-  await page.getByRole("link", { name: "My Diary", exact: true }).click();
+  await page.getByRole("link", { name: "Daytrace", exact: true }).click();
   await home.getByRole("button", { name: "New entry" }).click();
   await expect(page.getByRole("textbox", { name: "Entry title" })).toBeFocused();
   await expect(page.getByRole("textbox", { name: "Entry title" })).toHaveValue("");
@@ -161,7 +161,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await wallpaperInput.setInputFiles({ name: "test.png", mimeType: "image/png", buffer: Buffer.alloc(1_999_999) });
   await expect(wallpaperAlert).toHaveCount(0);
   await expect(wallpaperInput).toHaveValue(/test\.png$/);
-  await navigation.getByRole("link", { name: "My Diary", exact: true }).click();
+  await navigation.getByRole("link", { name: "Daytrace", exact: true }).click();
 
   const entryList = page.getByRole("region", { name: "Entry list" });
   await navigation.getByRole("button", { name: "New entry" }).click();
@@ -295,11 +295,11 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   const downloading = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export diary (JSON)", exact: true }).click();
   const file = await downloading;
-  expect(file.suggestedFilename()).toBe("my-diary.json");
+  expect(file.suggestedFilename()).toBe("daytrace.json");
   const downloaded = JSON.parse(await readFile((await file.path())!, "utf8"));
   const exported = await page.request.get("/api/export");
   expect(exported.ok()).toBe(true);
-  expect(exported.headers()["content-disposition"]).toContain("my-diary.json");
+  expect(exported.headers()["content-disposition"]).toContain("daytrace.json");
   expect(exported.headers()["cache-control"]).toContain("private, no-store");
   const exportedDiary = await exported.json();
   expect(downloaded.entries).toEqual(exportedDiary.entries);

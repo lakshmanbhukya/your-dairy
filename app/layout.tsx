@@ -6,7 +6,7 @@ import "./globals.css";
 import "./workspace.css";
 
 export const metadata: Metadata = {
-  title: "My Diary",
+  title: "Daytrace",
   description: "A private place to write.",
   robots: { index: false, follow: false },
 };
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en">
       <body>
         <ClerkProvider
-          localization={{ signIn: { start: { title: "Sign in to My Diary" } } }}
+          localization={{ signIn: { start: { title: "Sign in to Daytrace" } } }}
           telemetry={false}
           signInUrl="/login"
           signUpUrl="/sign-up"

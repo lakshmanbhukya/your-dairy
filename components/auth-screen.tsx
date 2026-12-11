@@ -30,7 +30,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
       <div className={styles.content}>
         <div className={styles.brand}>
           <Image src="/icon.svg" width={36} height={36} alt="" unoptimized />
-          My Diary
+          Daytrace
         </div>
         {children}
       </div>

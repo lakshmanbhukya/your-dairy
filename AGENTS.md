@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-Read [`context.md`](context.md) for the My Diary MVP scope, architecture, implementation milestones, and acceptance scenarios. Base UI changes on the current application and its existing design patterns. Record approved product or architecture changes in the decision log in `context.md`.
+Read [`context.md`](context.md) for the Daytrace MVP scope, architecture, implementation milestones, and acceptance scenarios. Base UI changes on the current application and its existing design patterns. Record approved product or architecture changes in the decision log in `context.md`.
 
 This is a single Next.js App Router application. Routes and server actions live in `app/`, the client shell and Tiptap editor in `components/diary/`, and shared validation and data access in `lib/`. Supabase migrations and the access integration test live in `supabase/`. Unit tests live in `tests/` and Playwright tests in `e2e/`.
 
