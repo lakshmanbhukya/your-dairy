@@ -20,6 +20,8 @@ Press `Ctrl/Cmd+S` to save immediately or `Ctrl/Cmd+Shift+F` to toggle Focus mod
 Daytrace uses Next.js, Tiptap, Clerk, and Supabase. You’ll need Node.js 22 or newer, a Clerk development instance, and a Supabase project.
 
 1. Run `npm ci`.
-2. Copy [`.env.example`](.env.example) to `.env.local` and fill in the Clerk and Supabase values. Use the service setup below if you’re starting from scratch.
+2. Copy [`.env.example`](.env.example) to `.env.local` and fill in the Clerk and Supabase values. Pair the Clerk development instance with a local or separate development Supabase database.
 3. Run `npm run dev` and open the [Daytrace sign-in page](http://localhost:3000/login). You can also [create a development account](http://localhost:3000/sign-up).
+
+Configure the development Clerk issuer in both Supabase's [Clerk integration](https://supabase.com/docs/guides/auth/third-party/clerk) and the development database's `diary_private.clerk_config` row after applying the migrations. Production uses its own issuer. If local sign-in works but New entry fails, check that the Supabase URL and Clerk keys point to the same environment.
 
