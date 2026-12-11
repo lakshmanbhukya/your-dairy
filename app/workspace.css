@@ -133,7 +133,7 @@
   place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: .45rem;
+  border-radius: var(--diary-panel-radius);
   color: var(--muted-foreground);
   transition: background-color 160ms var(--ease-out-calm), border-color 160ms var(--ease-out-calm), color 160ms var(--ease-out-calm), box-shadow 160ms var(--ease-out-calm), transform 160ms var(--ease-out-calm);
 }
@@ -150,7 +150,6 @@
 .editor-appearance {
   flex: none;
   border: 1px solid var(--border);
-  border-radius: var(--diary-panel-radius);
 }
 @property --wallpaper-fade {
   syntax: "<number>";
