@@ -418,7 +418,7 @@ export function DiaryShell({
 
       <main className="diary-workspace">
         {focusMode ? (
-          <Button ref={revealPanels} className="diary-exit-focus" variant="outline" size="icon"
+          <Button ref={revealPanels} className="diary-exit-focus" variant="primary" size="icon"
             aria-label="Exit focus mode" title="Exit focus mode (Esc)" onClick={() => toggleFocusMode(false)}>
             <X size={16} aria-hidden="true" />
           </Button>

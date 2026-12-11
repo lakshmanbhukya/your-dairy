@@ -2,7 +2,7 @@
 
 :root {
   --background: #f7f1ea;
-  --sidebar: #f1e8df;
+  --sidebar: #f7efe7;
   --surface: #fffaf3;
   --foreground: #33241f;
   --editor-foreground: #2e211c;
@@ -112,17 +112,24 @@ button:disabled {
 
 .diary-shell {
   --diary-sidebar-width: clamp(250px, 21vw, 300px);
-  --focus-exit-size: 36px;
-  --focus-exit-inset: .75rem;
+  --diary-panel-inset: .625rem;
+  --diary-panel-radius: 1.375rem;
+  --editor-gutter: .75rem;
+  --editor-toolbar-padding-block: .375rem;
+  --editor-toolbar-padding-inline: .5rem;
+  --focus-exit-size: 2.25rem;
   position: relative;
   display: flex;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  background: var(--paper);
 }
 
 .diary-desktop-sidebar {
   flex: 0 0 var(--diary-sidebar-width);
+  margin-block: var(--diary-panel-inset);
+  margin-inline-start: var(--diary-panel-inset);
 }
 
 .diary-desktop-sidebar[hidden] {
@@ -137,7 +144,8 @@ button:disabled {
   flex-direction: column;
   overflow: hidden;
   padding: 24px 18px 16px;
-  border-right: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--diary-panel-radius);
   background: var(--sidebar);
 }
 
@@ -434,8 +442,8 @@ details.diary-entry-actions[open] > div {
 .diary-exit-focus {
   position: absolute;
   z-index: 2;
-  inset-block-start: .5rem;
-  inset-inline-end: var(--focus-exit-inset);
+  inset-block-start: calc(var(--diary-panel-inset) + var(--editor-toolbar-padding-block) + 1px);
+  inset-inline-end: calc(var(--editor-gutter) + var(--editor-toolbar-padding-inline) + 1px);
   width: var(--focus-exit-size);
   min-height: var(--focus-exit-size);
   border-radius: 50%;
@@ -443,16 +451,18 @@ details.diary-entry-actions[open] > div {
 
 .diary-drawer {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset-block: var(--diary-panel-inset);
+  inset-inline-start: var(--diary-panel-inset);
   width: min(360px, 90vw);
   max-width: none;
-  height: 100dvh;
+  height: auto;
   max-height: none;
   margin: 0;
   overflow: hidden;
   border: 0;
+  border-radius: var(--diary-panel-radius);
   color: var(--foreground);
-  background: var(--surface);
+  background: transparent;
   opacity: 0;
   transform: translateX(-100%);
   transition: opacity 220ms var(--ease-out-calm), transform 240ms var(--ease-out-calm), display 240ms allow-discrete, overlay 240ms allow-discrete;
@@ -487,10 +497,13 @@ details.diary-entry-actions[open] > div {
 
 .diary-drawer .diary-sidebar {
   padding: 16px;
-  border-right: 0;
 }
 
 @media (max-width: 860px) {
+  .diary-shell {
+    --focus-exit-size: 2.75rem;
+  }
+
   .diary-desktop-sidebar {
     display: none;
   }
