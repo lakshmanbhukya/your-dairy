@@ -210,6 +210,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
     saved: "All changes saved", dirty: "Unsaved changes", saving: "Saving…", conflict: "The saved version changed while you were editing.",
   }[status.kind];
   const needsRecovery = status.kind === "error" || status.kind === "conflict";
+  const slideToSaved = status.kind === "saved" && autosave.draft() !== undefined;
   const StatusIcon = needsRecovery ? CircleAlert : status.kind === "saved" ? CircleCheck : Clock3;
   const words = editorState?.words ?? 0;
 
@@ -329,8 +330,9 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
       </div>
       <footer className="editor-footer" data-recovery={needsRecovery}>
         <span className="editor-footer-word-count">{words} {words === 1 ? "word" : "words"}</span>
-        <div className="editor-save-status" data-status={status.kind}>
+        <div className="editor-save-status" data-status={status.kind} data-slide={slideToSaved || undefined}>
           <span role="status"><StatusIcon size={15} aria-hidden="true" />{statusText}</span>
+          {slideToSaved && <span className="editor-save-status-outgoing" aria-hidden="true"><Clock3 size={15} />Saving…</span>}
           {needsRecovery && navigationBlocked &&
             <p role="alert">Resolve the unsaved changes before leaving this entry.</p>}
         </div>

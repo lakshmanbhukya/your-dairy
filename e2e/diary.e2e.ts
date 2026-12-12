@@ -309,6 +309,45 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(format).toBeFocused();
   await expect(page.getByLabel("Paragraph style")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await body.press("Control+End");
+  await paper.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  const paperPosition = () => paper.evaluate((element) => ({ height: element.clientHeight, scroll: element.scrollTop }));
+  const saveStatusRightOffset = () => saveStatus.evaluate((element) => {
+    const footer = element.closest("footer")!;
+    return Math.abs(footer.getBoundingClientRect().right - element.getBoundingClientRect().right
+      - Number.parseFloat(getComputedStyle(footer).paddingRight));
+  });
+  const savedPosition = await paperPosition();
+  const entryUrl = page.url();
+  const saveGate = Promise.withResolvers<void>();
+  const holdSave = async (route: Route) => {
+    if (route.request().method() === "POST") await saveGate.promise;
+    await route.fallback();
+  };
+  await page.route(entryUrl, holdSave);
+  try {
+    await page.keyboard.insertText("Save layout check.");
+    await expect(saveStatus).toHaveText("Unsaved changes");
+    const statusOffset = await saveStatus.evaluate((element) => {
+      const status = element.getBoundingClientRect();
+      const footer = element.closest("footer")!.getBoundingClientRect();
+      return Math.abs(status.x + status.width / 2 - (footer.x + footer.width / 2));
+    });
+    expect(statusOffset).toBeLessThan(1);
+    await expect(page.getByRole("button", { name: "Save now" })).toHaveCSS("text-decoration-line", "none");
+    expect(await paperPosition()).toEqual(savedPosition);
+    await expect(saveStatus).toHaveText("Saving…");
+    expect(await saveStatusRightOffset()).toBeLessThan(1);
+    expect(await paperPosition()).toEqual(savedPosition);
+  } finally {
+    saveGate.resolve();
+    await page.unroute(entryUrl, holdSave);
+  }
+  await expect(saveStatus).toHaveText("All changes saved");
+  expect(await saveStatusRightOffset()).toBeLessThan(1);
+  expect(await paperPosition()).toEqual(savedPosition);
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Entries", exact: true }).click();
   const drawer = page.getByRole("dialog", { name: "Diary and entries" });
