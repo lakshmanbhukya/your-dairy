@@ -4,13 +4,20 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "reac
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, useEditorState, type JSONContent } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
-import { Bold, CircleAlert, CircleCheck, Clock3, Code, Eraser, Italic, Link, List, ListOrdered, Minus, Pencil, Quote, Redo2, Strikethrough, Trash2, Underline, Undo2 } from "lucide-react";
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CircleAlert, CircleCheck, Clock3, Code, Eraser, Italic, Link, List, ListOrdered, Minus, Pencil, Quote, Redo2, Strikethrough, Trash2, Underline, Undo2 } from "lucide-react";
 import { saveEntry, moveEntryToTrash } from "@/app/actions/entries";
-import { diaryExtensions } from "./editor-extensions";
+import { diaryExtensions, textAlignments } from "./editor-extensions";
 import { QuickAppearance } from "./quick-appearance";
 import { createAutosave, type SaveStatus } from "@/lib/autosave";
 import { validLink } from "@/lib/entry-validation";
 import { wallpaperStyle, wallpaperUrl, type Wallpaper } from "@/lib/wallpaper";
+
+const alignmentTools = {
+  left: { label: "Align left", icon: AlignLeft },
+  center: { label: "Align center", icon: AlignCenter },
+  right: { label: "Align right", icon: AlignRight },
+  justify: { label: "Justify", icon: AlignJustify },
+};
 
 export interface OpenEntry {
   id: string;
@@ -95,14 +102,15 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
 
   const editor = useEditor({
     extensions: diaryExtensions,
-    content: recovered?.draft.content ?? entry.content,
     immediatelyRender: false,
     editorProps: { attributes: {
       "aria-label": "Diary content", "aria-placeholder": "Start writing…",
       role: "textbox", "aria-multiline": "true", class: "diary-prose",
     } },
+    onBeforeCreate: ({ editor }) => editor.setOptions({ content: draft.current.content }),
     onUpdate: ({ editor }) => stage({ content: editor.getJSON() }),
-  });
+    // Rebuild the schema and commands if Fast Refresh changes the extensions.
+  }, [diaryExtensions]);
   const editorState = useEditorState({
     editor,
     // The editor is available before its first transaction updates the hook's snapshot.
@@ -112,6 +120,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
       bold: editor?.isActive("bold"), italic: editor?.isActive("italic"),
       underline: editor?.isActive("underline"), strike: editor?.isActive("strike"),
       heading: editor?.isActive("heading") ? Number(editor.getAttributes("heading").level) : 0,
+      alignment: editor && textAlignments.find((textAlign) => editor.isActive({ textAlign })),
       bullet: editor?.isActive("bulletList"), ordered: editor?.isActive("orderedList"),
       quote: editor?.isActive("blockquote"), code: editor?.isActive("code"),
       link: editor?.isActive("link"),
@@ -233,6 +242,12 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
               <option value={0}>Paragraph</option>
               {[1, 2, 3, 4, 5, 6].map((level) => <option key={level} value={level}>Heading {level}</option>)}
             </select>
+            <div className="editor-tool-group" role="group" aria-label="Text alignment">
+              {textAlignments.map((alignment) => (
+                <Tool key={alignment} {...alignmentTools[alignment]} pressed={editorState?.alignment === alignment}
+                  run={() => editor?.chain().focus().setTextAlign?.(alignment).run()} />
+              ))}
+            </div>
             <div className="editor-tool-group" role="group" aria-label="Inline formatting">
               <Tool label="Underline" icon={Underline} pressed={editorState?.underline} run={() => editor?.chain().focus().toggleUnderline().run()} />
               <Tool label="Strikethrough" icon={Strikethrough} pressed={editorState?.strike} run={() => editor?.chain().focus().toggleStrike().run()} />
@@ -259,7 +274,9 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
                 if (hasCaret) {
                   commands.setTextSelection({ from: $from.start(), to: $from.end() });
                 }
-                commands.unsetAllMarks({ ignoreClearable: true }).clearNodes();
+                commands.unsetAllMarks({ ignoreClearable: true });
+                commands.unsetTextAlign?.();
+                commands.clearNodes();
                 if (hasCaret) {
                   commands.command(({ tr }) => {
                     tr.setSelection(TextSelection.near(tr.doc.resolve(tr.mapping.map($from.pos))));

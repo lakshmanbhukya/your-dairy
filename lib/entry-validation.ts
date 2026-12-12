@@ -1,12 +1,13 @@
 import { getSchema } from "@tiptap/core";
 import { z } from "zod";
-import { diaryExtensions } from "@/components/diary/editor-extensions";
+import { diaryExtensions, textAlignments } from "@/components/diary/editor-extensions";
 import type { Json } from "@/lib/database.types";
 
 export const entryId = z.uuid();
 export const diaryDate = z.iso.date();
 export const emptyDocument = { type: "doc", content: [{ type: "paragraph" }] };
 const editorSchema = getSchema(diaryExtensions);
+const textAlignment = z.enum(textAlignments);
 
 export function validLink(href: unknown) {
   if (typeof href !== "string") return false;
@@ -24,6 +25,9 @@ export function parseDocument(input: unknown): { content: Json; text: string } {
   if (document.type !== editorSchema.topNodeType) throw new Error("Invalid document.");
   document.check();
   document.descendants((node) => {
+    if ("textAlign" in node.attrs && !textAlignment.safeParse(node.attrs.textAlign).success) {
+      throw new Error("Invalid text alignment.");
+    }
     for (const mark of node.marks) {
       if (mark.type.name === "link" && !validLink(mark.attrs.href)) throw new Error("Invalid link.");
     }

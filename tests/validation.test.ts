@@ -13,6 +13,15 @@ it("validates the editor document and extracts only its plain text", () => {
   const linked = structuredClone(content);
   Object.assign(linked.content[0].content[0], { marks: [{ type: "link", attrs: { href: "javascript:alert(1)" } }] });
   expect(() => parseDocument(linked)).toThrow("Invalid link");
+
+  const aligned = structuredClone(content);
+  Object.assign(aligned.content[0], { attrs: { textAlign: "justify" } });
+  expect(parseDocument(aligned)).toMatchObject({
+    content: { content: [{ attrs: { textAlign: "justify" } }, { attrs: { textAlign: "left" } }] },
+    text: "First line\nSecond line",
+  });
+  Object.assign(aligned.content[0], { attrs: { textAlign: "invalid" } });
+  expect(() => parseDocument(aligned)).toThrow("Invalid text alignment");
 });
 
 it("uses the local diary date and escapes literal search operators", () => {

@@ -175,6 +175,13 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(title).toBeFocused();
   await title.fill(testTitle);
   await body.fill("The diary saved these words.");
+  const alignment = page.getByRole("group", { name: "Text alignment" });
+  await expect(alignment.getByRole("button", { name: "Align left" })).toHaveAttribute("aria-pressed", "true");
+  for (const [label, value] of [["Align center", "center"], ["Align right", "right"], ["Align left", "left"]]) {
+    await alignment.getByRole("button", { name: label }).click();
+    await expect(body.locator("p")).toHaveCSS("text-align", value);
+    await expect(alignment.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "true");
+  }
   await page.getByLabel("Paragraph style").selectOption("2");
   await body.press("End");
   await body.press("Shift+Home");
@@ -184,9 +191,12 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(body.locator("h2 em")).toHaveText("The diary saved these words.");
   await page.getByRole("button", { name: "Strikethrough", exact: true }).click();
   await expect(body.locator("h2 s")).toHaveText("The diary saved these words.");
+  await alignment.getByRole("button", { name: "Align right" }).click();
+  await expect(body.locator("h2")).toHaveCSS("text-align", "right");
   await body.press("End");
   await page.getByRole("button", { name: "Clear formatting" }).click();
   await expect(body.locator("p").first()).toHaveText("The diary saved these words.");
+  await expect(body.locator("p").first()).toHaveCSS("text-align", "left");
   await expect(body.locator("s, strong, em")).toHaveCount(0);
   await page.getByRole("button", { name: "Bulleted list", exact: true }).click();
   await expect(body.locator("ul li")).toHaveText("The diary saved these words.");
@@ -205,6 +215,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await body.press("End");
   await body.press("Shift+Home");
   await page.getByRole("button", { name: "Strikethrough", exact: true }).click();
+  await alignment.getByRole("button", { name: "Justify" }).click();
   await body.press("End");
   await page.getByRole("button", { name: "Insert divider" }).click();
   await page.keyboard.press("Control+s");
@@ -214,6 +225,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(title).toHaveValue(testTitle);
   await expect(entryDate).toHaveAttribute("datetime", originalDate);
   await expect(body.locator("h2 s")).toHaveText("The diary saved these words.");
+  await expect(body.locator("h2")).toHaveCSS("text-align", "justify");
   await expect(body.locator("hr")).toHaveCount(1);
 
   await expect(entryList.getByRole("heading", { name: "February 2026" })).toBeVisible();
@@ -289,6 +301,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await screenshot(page, testInfo, "notebook-mobile-compact.png");
   await format.click();
   await expect(page.getByLabel("Paragraph style")).toBeVisible();
+  await expect(alignment.getByRole("button", { name: "Justify" })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole("button", { name: "Clear formatting" })).toBeInViewport({ ratio: 1 });
   await screenshot(page, testInfo, "notebook-mobile-format.png");
   await page.getByLabel("Paragraph style").focus();
