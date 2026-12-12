@@ -212,6 +212,21 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(body.locator("hr")).toHaveCount(1);
 
   await expect(entryList.getByRole("heading", { name: "February 2026" })).toBeVisible();
+  const february = entryList.getByRole("button", { name: "February 2026" });
+  const january = entryList.getByRole("button", { name: "January 2026" });
+  const februaryEntry = entryList.getByRole("link", { name: /Export sample 31/ });
+  const januaryEntry = entryList.getByRole("link", { name: /Export sample 21/ });
+  await expect(february).toHaveAttribute("aria-expanded", "false");
+  await expect(februaryEntry).toBeHidden();
+  await february.press("Space");
+  await expect(february).toHaveAttribute("aria-expanded", "true");
+  await expect(februaryEntry).toBeVisible();
+  await expect(januaryEntry).toBeHidden();
+  await january.click();
+  await expect(januaryEntry).toBeVisible();
+  await february.click();
+  await expect(februaryEntry).toBeHidden();
+  await expect(januaryEntry).toBeVisible();
   const selected = entryList.getByRole("link", { name: new RegExp(testTitle) });
   await expect(selected.locator("time")).toBeVisible();
   await expect(selected).not.toContainText("The diary saved these words.");
@@ -224,6 +239,8 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(page).toHaveURL(/\?page=1$/);
 
   const search = navigation.getByRole("searchbox", { name: "Search entries" });
+  await search.fill("Export sample 31");
+  await expect(februaryEntry).toBeVisible();
   await search.fill("no matching entry");
   await expect(page).toHaveURL(/\/entries\/[\da-f-]+\?q=no\+matching\+entry$/);
   await expect(search).toBeFocused();
@@ -279,6 +296,10 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   const drawer = page.getByRole("dialog", { name: "Diary and entries" });
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("link", { name: new RegExp(testTitle) })).toBeVisible();
+  const mobileFebruary = drawer.getByRole("button", { name: "February 2026" });
+  await expect(mobileFebruary).toHaveAttribute("aria-expanded", "false");
+  await mobileFebruary.click();
+  await expect(drawer.getByRole("link", { name: /Export sample 31/ })).toBeVisible();
   const mobileSearch = drawer.getByRole("searchbox", { name: "Search entries" });
   await mobileSearch.fill("no matching entry");
   await drawer.getByRole("region", { name: "Entry list" }).getByRole("link", { name: "Clear search" }).click();

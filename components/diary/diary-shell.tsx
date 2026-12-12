@@ -22,6 +22,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -162,6 +163,15 @@ export function DiaryShell({
     ? [...entries, activeEntry].sort((a, b) => b.entry_date.localeCompare(a.entry_date))
     : entries;
   const months = Map.groupBy(visibleEntries, ({ entry_date }) => entry_date.slice(0, 7));
+  const monthListId = useId();
+  const newestMonth = months.keys().next().value;
+  const activeMonth = activeEntry?.entry_date.slice(0, 7);
+  const [monthDisclosure, setMonthDisclosure] = useState({ query, activeMonth, expanded: new Map<string, boolean>() });
+  if (monthDisclosure.query !== query || monthDisclosure.activeMonth !== activeMonth) {
+    const expanded = new Map(monthDisclosure.query === query ? monthDisclosure.expanded : undefined);
+    if (activeMonth !== monthDisclosure.activeMonth && activeMonth) expanded.delete(activeMonth);
+    setMonthDisclosure({ query, activeMonth, expanded });
+  }
   const listMessage = query ? "No entries match your search."
     : page && page > 1 ? "No entries on this page." : "No entries yet.";
 
@@ -319,6 +329,7 @@ export function DiaryShell({
             </Link>
           )}
         </form>
+        <hr className="diary-entry-divider" />
         <div className="diary-entry-list" aria-label="Entry list" role="region">
           {!entries.length && (query || !activeId || page && page > 1) && (
             <div className="diary-list-empty">
@@ -327,10 +338,27 @@ export function DiaryShell({
                 prefetch={false} onClick={clearSearch}>Clear search</Link>}
             </div>
           )}
-          {Array.from(months, ([month, monthEntries]) => (
-            <section key={month}>
-              <h2 className="diary-entry-month">{monthFormatter.format(new Date(`${month}-01`))}</h2>
-              <ul>
+          {Array.from(months, ([month, monthEntries]) => {
+            const collapsible = months.size > 1;
+            const expanded = !collapsible || (monthDisclosure.expanded.get(month)
+              ?? (Boolean(query) || month === newestMonth || month === activeMonth));
+            const label = monthFormatter.format(new Date(`${month}-01`));
+            const listId = `${monthListId}-${mobile ? "mobile" : "desktop"}-${month}`;
+            return <section key={month}>
+              <h2 className="diary-entry-month">
+                {collapsible ? (
+                  <button type="button" aria-expanded={expanded} aria-controls={listId} onClick={() => {
+                    setMonthDisclosure((current) => ({
+                      ...current,
+                      expanded: new Map(current.expanded).set(month, !expanded),
+                    }));
+                  }}>
+                    {label}
+                    <ChevronRight size={15} aria-hidden="true" />
+                  </button>
+                ) : <span>{label}</span>}
+              </h2>
+              <ul id={listId} hidden={!expanded}>
                 {monthEntries.map((entry) => (
                   <li key={entry.id} className={activeId === entry.id ? "diary-entry-active" : undefined}>
                     <Link
@@ -367,8 +395,8 @@ export function DiaryShell({
                   </li>
                 ))}
               </ul>
-            </section>
-          ))}
+            </section>;
+          })}
         </div>
         {(previousPage || nextPage) && (
           <nav className="diary-pagination" aria-label="Entry pages">

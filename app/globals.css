@@ -259,6 +259,13 @@ button:disabled {
   color: var(--muted-foreground);
 }
 
+.diary-entry-divider {
+  flex: none;
+  margin: 2px 0 6px;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
 .diary-entry-list {
   flex: 1;
   min-height: 0;
@@ -271,13 +278,37 @@ button:disabled {
 }
 
 .diary-entry-month {
-  padding: 12px 10px 4px;
   color: var(--muted-foreground);
   font-size: .72rem;
   font-weight: 650;
   letter-spacing: .06em;
   text-transform: uppercase;
 }
+
+.diary-entry-month > span {
+  display: block;
+  padding: 12px 10px 4px;
+}
+
+.diary-entry-month button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  text-align: start;
+  text-transform: inherit;
+}
+
+.diary-entry-month button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.diary-entry-month button[aria-expanded="true"] svg { rotate: 90deg; }
 
 .diary-entry-list li {
   padding: 3px 0;
