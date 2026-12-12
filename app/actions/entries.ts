@@ -8,7 +8,6 @@ const entryRevision = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER
 const mutation = z.object({
   id: entryId,
   title: z.string().max(200),
-  date: diaryDate,
   revision: entryRevision,
   content: z.unknown(),
 });
@@ -36,8 +35,8 @@ export async function saveEntry(input: unknown) {
   const identity = await getIdentity();
   if (!identity) return { error: "Sign in again before retrying." };
   const parsed = mutation.safeParse(input);
-  if (!parsed.success) return { error: "Check the title and diary date before retrying." };
-  const { id, title, date, revision, content } = parsed.data;
+  if (!parsed.success) return { error: "Check the entry title before retrying." };
+  const { id, title, revision, content } = parsed.data;
   let document;
   try {
     document = parseDocument(content);
@@ -47,7 +46,7 @@ export async function saveEntry(input: unknown) {
   const { supabase, userId } = identity;
   const { data, error } = await supabase.from("entries")
     .update({
-      title, entry_date: date, content: document.content, content_text: document.text,
+      title, content: document.content, content_text: document.text,
       revision: revision + 1,
     })
     .eq("id", id).eq("user_id", userId).eq("revision", revision)

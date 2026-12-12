@@ -168,6 +168,10 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(page).toHaveURL(/\/entries\/[\da-f-]+$/);
   const title = page.getByRole("textbox", { name: "Entry title" });
   const body = page.getByLabel("Diary content");
+  const entryDate = page.locator("time.entry-date");
+  await expect(entryDate).toHaveAttribute("datetime", /^\d{4}-\d{2}-\d{2}$/);
+  const originalDate = (await entryDate.getAttribute("datetime"))!;
+  await expect(page.getByLabel("Diary date")).toHaveCount(0);
   await expect(title).toBeFocused();
   await title.fill(testTitle);
   await body.fill("The diary saved these words.");
@@ -208,6 +212,7 @@ test("writes and exports a diary entry and switches workspace layouts", async ({
   await expect(saveStatus).toHaveText("All changes saved");
   await page.reload();
   await expect(title).toHaveValue(testTitle);
+  await expect(entryDate).toHaveAttribute("datetime", originalDate);
   await expect(body.locator("h2 s")).toHaveText("The diary saved these words.");
   await expect(body.locator("hr")).toHaveCount(1);
 

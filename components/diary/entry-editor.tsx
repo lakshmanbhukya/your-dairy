@@ -26,7 +26,8 @@ export interface EntryEditorHandle {
   confirmTrash: () => void;
 }
 
-interface Draft { title: string; date: string; content: JSONContent }
+interface Draft { title: string; content: JSONContent }
+const entryDateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const pendingDrafts = new Map<string, { draft: Draft; revision: number }>();
 export const hasPendingDrafts = () => pendingDrafts.size > 0;
 
@@ -42,7 +43,6 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
   const router = useRouter();
   const [recovered] = useState(() => pendingDrafts.get(entry.id));
   const [title, setTitle] = useState(recovered?.draft.title ?? entry.title);
-  const [date, setDate] = useState(recovered?.draft.date ?? entry.entry_date);
   const [status, setStatus] = useState<SaveStatus>({ kind: "saved" });
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -56,7 +56,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
   const wallpaperImage = wallpaperUrl(appearance);
   const paperStyle = wallpaperStyle(appearance);
   const formatButton = useRef<HTMLButtonElement>(null);
-  const draft = useRef<Draft>({ title, date, content: recovered?.draft.content ?? entry.content });
+  const draft = useRef<Draft>({ title, content: recovered?.draft.content ?? entry.content });
   const [autosave] = useState(() => createAutosave<Draft>(
     recovered?.revision ?? entry.revision,
     // ProseMirror's attribute objects can have null prototypes, which Server Actions cannot serialize.
@@ -188,7 +188,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
   }
 
   function downloadDraft() {
-    const blob = new Blob([JSON.stringify({ version: 1, ...draft.current }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ version: 1, ...draft.current, date: entry.entry_date }, null, 2)], { type: "application/json" });
     const href = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = href;
@@ -301,11 +301,9 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
               setTitle(nextTitle);
               stage({ title: nextTitle });
             }} />
-          <input className="entry-date" aria-label="Diary date" type="date" value={date}
-            disabled={locked} onChange={(event) => {
-              setDate(event.target.value);
-              stage({ date: event.target.value });
-            }} />
+          <time className="entry-date" dateTime={entry.entry_date}>
+            {entryDateFormatter.format(new Date(entry.entry_date))}
+          </time>
           <div className="entry-body">
             {editorState?.empty && <span className="entry-placeholder" aria-hidden="true">Start writing…</span>}
             <EditorContent editor={editor} className="entry-content" />
