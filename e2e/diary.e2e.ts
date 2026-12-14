@@ -528,6 +528,101 @@ test("creates the first entry and restores it from Trash on desktop and mobile",
   }
 });
 
+test("corrects completed words and keeps spelling hints out of saved text", async ({ page, diary }) => {
+  await diary.signIn();
+  const [id] = await seedEntries(diary, 1);
+  await page.goto("/entries/" + id);
+  const body = page.getByLabel("Diary content");
+  await body.click();
+  await body.press("End");
+  await body.pressSequentially(" teh ");
+  await expect(body).toHaveText("Export sample 1 the");
+  await body.press("Backspace");
+  await expect(body).toHaveText("Export sample 1 teh");
+  await body.pressSequentially(" Teh, recieve");
+  await body.press("Enter");
+  await expect(body.locator("p").first()).toHaveText("Export sample 1 teh The, receive");
+  await body.press("Control+a");
+  await body.pressSequentially("Colour color beutiful ");
+  const mark = body.locator(".misspelling");
+  await expect(mark).toHaveText("beutiful");
+  await mark.click();
+  await page.getByRole("button", { name: "beautiful", exact: true }).click();
+  await expect(mark).toHaveCount(0);
+  await body.press("End");
+  await body.pressSequentially(" zzzexample ");
+  await expect(mark).toHaveText("zzzexample");
+  await mark.click();
+  await page.getByRole("button", { name: "Ignore for session" }).click();
+  await expect(mark).toHaveCount(0);
+  await body.press("Control+s");
+  await expect(page.getByRole("article", { name: "Writing workspace" }).getByRole("status")).toHaveText("All changes saved");
+  const { data, error } = await diary.client.from("entries").select("content,revision").eq("id", id).single();
+  expect(error).toBeNull();
+  expect(JSON.stringify(data?.content)).not.toContain("misspelling");
+  await page.reload();
+  await expect(body).toHaveText("Colour color beautiful zzzexample");
+  await expect(mark).toHaveText("zzzexample");
+  expect((await diary.client.from("entries").select("revision").eq("id", id).single()).data?.revision).toBe(data?.revision);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await mark.click();
+  await expect(page.getByRole("button", { name: "Ignore for session" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(body).toBeFocused();
+  await body.press("End");
+  await body.press("ArrowLeft");
+  await body.press("Alt+ArrowDown");
+  await expect(page.getByRole("button", { name: "Ignore for session" })).toBeVisible();
+  await page.keyboard.press("Escape");
+});
+
+test("retries local dictionaries and respects writing preferences", async ({ page, diary }) => {
+  await diary.signIn();
+  const [id] = await seedEntries(diary, 1);
+  const url = "/entries/" + id;
+  const downloads: string[] = [];
+  let offline = true;
+  await page.route("**/dictionaries/**", route => {
+    const request = route.request();
+    const address = new URL(request.url());
+    expect(address.origin).toBe(new URL(page.url()).origin);
+    expect(request.method()).toBe("GET");
+    expect(request.postData()).toBeNull();
+    expect(address.search).toBe("");
+    downloads.push(address.pathname);
+    return offline ? route.abort() : route.continue();
+  });
+  await page.goto(url);
+  const body = page.getByLabel("Diary content");
+  const retry = page.getByRole("button", { name: /Spellcheck unavailable/ });
+  await expect(retry).toBeVisible();
+  await body.click();
+  await body.press("Control+a");
+  await body.pressSequentially("teh beutiful ");
+  await expect(body).toHaveText("the beutiful");
+  offline = false;
+  await retry.click();
+  await expect(body.locator(".misspelling")).toHaveText("beutiful");
+  await body.press("Control+s");
+  await expect(page.getByRole("article", { name: "Writing workspace" }).getByRole("status")).toHaveText("All changes saved");
+  await page.goto("/settings");
+  for (const name of ["English spellcheck", "Auto-correct common typos"]) {
+    const toggle = page.getByRole("checkbox", { name });
+    await expect(toggle).toBeChecked();
+    await toggle.uncheck();
+  }
+  downloads.length = 0;
+  await page.goto(url);
+  await body.click();
+  await body.press("Control+a");
+  await body.pressSequentially("teh beutiful ");
+  await body.press("Control+s");
+  await expect(page.getByRole("article", { name: "Writing workspace" }).getByRole("status")).toHaveText("All changes saved");
+  await expect(body).toHaveText("teh beutiful");
+  await expect(body.locator(".misspelling")).toHaveCount(0);
+  expect(downloads).toEqual([]);
+});
+
 test("preserves the draft through a failed save, retry, and two-tab conflict", async ({ page, context, diary }, testInfo) => {
   await diary.signIn();
   const [entryId] = await seedEntries(diary, 2);

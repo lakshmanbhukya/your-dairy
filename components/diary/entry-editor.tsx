@@ -8,6 +8,7 @@ import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CircleAlert, Ci
 import { saveEntry, moveEntryToTrash } from "@/app/actions/entries";
 import { diaryExtensions, textAlignments } from "./editor-extensions";
 import { QuickAppearance } from "./quick-appearance";
+import { WritingAssistance } from "./spelling/writing-assistance";
 import { createAutosave, type SaveStatus } from "@/lib/autosave";
 import { validLink } from "@/lib/entry-validation";
 import { wallpaperStyle, wallpaperUrl, type Wallpaper } from "@/lib/wallpaper";
@@ -106,6 +107,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
     editorProps: { attributes: {
       "aria-label": "Diary content", "aria-placeholder": "Start writing…",
       role: "textbox", "aria-multiline": "true", class: "diary-prose",
+      spellcheck: "false", autocorrect: "off", "aria-keyshortcuts": "Alt+ArrowDown",
     } },
     onBeforeCreate: ({ editor }) => editor.setOptions({ content: draft.current.content }),
     onUpdate: ({ editor }) => stage({ content: editor.getJSON() }),
@@ -325,6 +327,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
           <div className="entry-body">
             {editorState?.empty && <span className="entry-placeholder" aria-hidden="true">Start writing…</span>}
             <EditorContent editor={editor} className="entry-content" />
+            <WritingAssistance editor={editor} />
           </div>
         </div>
       </div>

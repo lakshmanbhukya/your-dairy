@@ -8,6 +8,7 @@ import { useClerk } from "@clerk/nextjs";
 import { DiaryShell, type EntrySummary } from "./diary-shell";
 import { EntryEditor, hasPendingDrafts, type EntryEditorHandle, type OpenEntry } from "./entry-editor";
 import { WallpaperSettings } from "./wallpaper-settings";
+import { ignoredWords } from "./spelling/preferences";
 import { TrashView } from "./trash-view";
 import { useTrashUndo } from "./trash-undo";
 import type { loadTrash } from "@/lib/diary-data";
@@ -111,7 +112,10 @@ export function DiaryWorkspace({ entry, resumeEntry, wallpaper, settings, trash,
   return (
     <DiaryShell {...list} activeEntry={entry} hideCreate={emptyDiary} onNavigate={navigate} onCreate={create}
       onRename={() => editor.current?.rename()} onTrash={() => editor.current?.confirmTrash()}
-      pending={working || transition} onSignOut={() => void afterSave(() => signOut({ redirectUrl: "/login" }))}>
+      pending={working || transition} onSignOut={() => void afterSave(() => {
+        ignoredWords.clear();
+        return signOut({ redirectUrl: "/login" });
+      })}>
       {message && <p className="workspace-message" role="alert">{message}</p>}
       {trash ? <TrashView {...trash} /> : settings ? <WallpaperSettings wallpaper={wallpaper} onSaved={() => router.refresh()} /> : (
         <div className="writing-surface">

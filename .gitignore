@@ -1,5 +1,6 @@
 .kombai/
 node_modules/
+public/dictionaries/
 .next/
 out/
 next-env.d.ts

@@ -9,6 +9,7 @@ Capture the little things you want to remember, pick up where you left off, and 
 ## Make it your diary
 
 - **Write at your own pace.** Give each entry a title and date, format it with the rich-text toolbar, and see when your changes are saved. If a save is interrupted, you can retry or download the draft.
+- **Check spelling locally.** Click an underlined word or press `Alt+↓` with the cursor inside it. Choose a suggestion or ignore the word until you reload or sign out. Press Backspace immediately after an automatic fix to undo it. Manage both features in Settings under Writing assistance.
 - **Make the page yours.** Choose a built-in wallpaper or upload your own. Adjust the paper texture and overlay, then hide the sidebar with Focus mode when you want more room to write.
 - **Find a day again.** Browse entries by month, search titles and text, or use **Continue writing** to reopen your latest edit.
 - **Keep a copy.** Download your diary as `daytrace.json` or restore an entry from Trash.

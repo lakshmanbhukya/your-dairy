@@ -244,6 +244,35 @@
   overflow-wrap: anywhere;
 }
 .diary-prose:focus-visible { outline: none; }
+.misspelling {
+  text-decoration: underline wavy var(--destructive) 1px;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.spelling-menu {
+  position: fixed;
+  z-index: 100;
+  display: grid;
+  background: var(--surface);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  padding: .3rem;
+  box-shadow: 0 6px 24px #38291320;
+  max-height: 45dvh;
+  max-width: min(20rem, 95vw);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+}
+.spelling-menu > * { padding: .55rem .8rem; text-align: left; border-radius: .55rem; }
+.spelling-menu button:is(:focus-visible, :hover) { background: var(--accent); }
+.spelling-menu button:last-child { color: var(--primary); font-weight: 600; }
+.spelling-retry { position: sticky; bottom: .5rem; }
+.writing-settings { display: grid; gap: .8rem; }
+.writing-settings label { display: flex; gap: .6rem; align-items: center; cursor: pointer; }
+.writing-settings input { accent-color: var(--primary); width: 1rem; height: 1rem; }
+.writing-settings p { font-size: .9rem; }
 .editor-paper[data-paper-texture="ruled"] .diary-prose > p {
   background: repeating-linear-gradient(to bottom, transparent 0 calc(1lh - 1px), var(--paper-rule) calc(1lh - 1px) 1lh);
 }

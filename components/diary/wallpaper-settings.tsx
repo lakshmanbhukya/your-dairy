@@ -6,6 +6,7 @@ import { Image as ImageIcon, Layers, Upload } from "lucide-react";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { prepareWallpaperUpload, saveWallpaper } from "@/app/actions/wallpaper";
 import { builtInWallpapers, fits, isWallpaperSizeAllowed, paperTextures, positions, textureLabels, wallpaperBucket, wallpaperExtension, wallpaperStyle, wallpaperUrl, type Wallpaper } from "@/lib/wallpaper";
+import { WritingSettings } from "./spelling/writing-settings";
 
 async function uploadWallpaper(file: File) {
   const config = getSupabaseConfig();
@@ -231,6 +232,7 @@ export function WallpaperSettings({ wallpaper, onSaved }: { wallpaper: Wallpaper
         {error && <p role="alert">{error}</p>}
         {saved && <p role="status">{saved}</p>}
       </section>
+      <WritingSettings />
       <section className="settings-data" aria-labelledby="settings-data-title">
         <h2 id="settings-data-title">Your data</h2>
         <div className="workspace-actions">
