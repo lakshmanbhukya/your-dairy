@@ -482,7 +482,7 @@ test("creates the first entry and restores it from Trash on desktop and mobile",
     const confirmation = page.getByRole("dialog", { name: "Move this entry to Trash?" });
     await confirmation.getByRole("button", { name: "Cancel" }).click();
     expect(await readEntries()).toHaveLength(1);
-    const move = page.getByRole("article", { name: "Writing workspace" }).getByRole("button", { name: "Move to Trash" });
+    const move = page.getByRole("article", { name: "Writing workspace" }).getByTitle("Move to Trash", { exact: true });
     await page.getByLabel("Diary content").fill("This edit must survive the move.");
     await move.click();
     await confirmation.getByRole("button", { name: "Move to Trash" }).click();
@@ -543,7 +543,12 @@ test("corrects completed words and keeps spelling hints out of saved text", asyn
   await body.press("Enter");
   await expect(body.locator("p").first()).toHaveText("Export sample 1 teh The, receive");
   await body.press("Control+a");
-  await body.pressSequentially("Colour color beutiful ");
+  await body.pressSequentially("Beutiful resturant mesage happyness breakfest ");
+  await expect(body).toHaveText("Beautiful restaurant message happiness breakfast");
+  await body.press("Backspace");
+  await expect(body).toHaveText("Beautiful restaurant message happiness breakfest");
+  // Existing text should get suggestions without automatic rewriting.
+  await body.fill("Colour color beutiful ");
   const mark = body.locator(".misspelling");
   await expect(mark).toHaveText("beutiful");
   await mark.click();
@@ -563,7 +568,10 @@ test("corrects completed words and keeps spelling hints out of saved text", asyn
   await page.reload();
   await expect(body).toHaveText("Colour color beautiful zzzexample");
   await expect(mark).toHaveText("zzzexample");
-  expect((await diary.client.from("entries").select("revision").eq("id", id).single()).data?.revision).toBe(data?.revision);
+  await page.waitForFunction(() => Boolean(window.Clerk?.session));
+  const { data: reloaded, error: reloadError } = await diary.client.from("entries").select("revision").eq("id", id).single();
+  expect(reloadError).toBeNull();
+  expect(reloaded?.revision).toBe(data?.revision);
   await page.setViewportSize({ width: 390, height: 800 });
   await mark.click();
   await expect(page.getByRole("button", { name: "Ignore for session" })).toBeInViewport();
@@ -574,6 +582,59 @@ test("corrects completed words and keeps spelling hints out of saved text", asyn
   await body.press("Alt+ArrowDown");
   await expect(page.getByRole("button", { name: "Ignore for session" })).toBeVisible();
   await page.keyboard.press("Escape");
+});
+
+test("ranks suggestions per sentence and leaves valid alternatives alone", async ({ page, diary }) => {
+  await diary.signIn();
+  const [id] = await seedEntries(diary, 1);
+  await page.goto("/entries/" + id);
+  const body = page.getByLabel("Diary content");
+  const marks = body.locator(".misspelling");
+  await body.fill("I haved lunch yesterday. I haved already eaten. Dear dairy, I visited a dairy farm.");
+  await expect(marks).toHaveText(["haved", "haved", "dairy"]);
+  for (const [index, expected] of ["had", "have", "diary"].entries()) {
+    await marks.first().click();
+    const menu = page.getByRole("group", { name: /Spelling for/ });
+    const first = menu.getByRole("button").first();
+    await expect(first).toHaveText(expected);
+    await first.click();
+    await expect(marks).toHaveCount(2 - index);
+  }
+  await expect(marks).toHaveCount(0);
+  await expect(body).toHaveText("I had lunch yesterday. I have already eaten. Dear diary, I visited a dairy farm.");
+  await body.fill("I visited a dairy farm. Dear dairy,");
+  await expect(marks).toHaveText(["dairy"]);
+  await body.fill("I visited a dairy farm. Fresh dairy products.");
+  await expect(marks).toHaveCount(0);
+});
+
+test("reuses local dictionaries when switching entries", async ({ page, diary }) => {
+  await diary.signIn();
+  const [first, second] = await seedEntries(diary, 2);
+  const downloads: string[] = [];
+  await page.route("**/dictionaries/**", route => {
+    downloads.push(new URL(route.request().url()).pathname);
+    return route.continue();
+  });
+  await page.goto(`/entries/${first}`);
+  const body = page.getByLabel("Diary content");
+  await body.fill("A fictional speling mistake.");
+  await expect(body.locator(".misspelling")).toHaveText("speling");
+  expect(downloads).toHaveLength(4);
+
+  await page.getByRole("link", { name: /Export sample 2/ }).click();
+  await expect(page).toHaveURL(new RegExp(`/entries/${second}$`));
+  const refreshes: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "GET" && request.headers().rsc &&
+        new URL(request.url()).pathname === `/entries/${second}`) refreshes.push(request.url());
+  });
+  await body.fill("Another fictional speling mistake.");
+  await expect(body.locator(".misspelling")).toHaveText("speling");
+  expect(downloads).toHaveLength(4);
+  await body.press("Control+s");
+  await expect(page.getByRole("article", { name: "Writing workspace" }).getByRole("status")).toHaveText("All changes saved");
+  expect(refreshes).toHaveLength(0);
 });
 
 test("retries local dictionaries and respects writing preferences", async ({ page, diary }) => {
@@ -598,11 +659,11 @@ test("retries local dictionaries and respects writing preferences", async ({ pag
   await expect(retry).toBeVisible();
   await body.click();
   await body.press("Control+a");
-  await body.pressSequentially("teh beutiful ");
-  await expect(body).toHaveText("the beutiful");
+  await body.pressSequentially("teh beutiful speling ");
+  await expect(body).toHaveText("the beautiful speling");
   offline = false;
   await retry.click();
-  await expect(body.locator(".misspelling")).toHaveText("beutiful");
+  await expect(body.locator(".misspelling")).toHaveText("speling");
   await body.press("Control+s");
   await expect(page.getByRole("article", { name: "Writing workspace" }).getByRole("status")).toHaveText("All changes saved");
   await page.goto("/settings");
@@ -870,7 +931,7 @@ test("uploads, writes with, downloads, and removes a private wallpaper", async (
   await expectPrivateWallpaper(paper);
   await page.goto("/settings");
   await expectPrivateWallpaper(preview);
-  const settings = page.locator(".settings-appearance");
+  const settings = page.getByRole("region", { name: "Notebook appearance" });
   expect(await settings.evaluate((element) => {
     const gallery = element.querySelector(".appearance-gallery")!;
     return gallery.getBoundingClientRect().right <= element.getBoundingClientRect().right;
