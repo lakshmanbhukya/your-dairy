@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { JSONContent } from "@tiptap/core";
 import { getIdentity } from "@/lib/supabase/server";
-import { entryId, literalSearch } from "@/lib/entry-validation";
+import { entryId, literalSearch } from "@/lib/entry-fields";
 import { wallpaperBucket, wallpaperOptions, type Wallpaper } from "@/lib/wallpaper";
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof getIdentity>>>["supabase"];
@@ -29,7 +29,9 @@ export async function readWallpaper(supabase: Supabase, userId: string): Promise
   };
 }
 
-export async function loadDiary(search: DiarySearch, { id, home = false }: { id?: string; home?: boolean } = {}) {
+export async function loadDiary(search: DiarySearch, { id, home = false, includeWallpaper = true }: {
+  id?: string; home?: boolean; includeWallpaper?: boolean;
+} = {}) {
   const identity = await getIdentity();
   if (!identity) redirect("/login");
   if (id && !entryId.safeParse(id).success) notFound();
@@ -61,7 +63,7 @@ export async function loadDiary(search: DiarySearch, { id, home = false }: { id?
       .limit(1).maybeSingle()
     : null;
   const [list, entry, wallpaper, resume] = await Promise.all([
-    listing, entryRequest, readWallpaper(supabase, userId), resumeRequest,
+    listing, entryRequest, includeWallpaper ? readWallpaper(supabase, userId) : undefined, resumeRequest,
   ]);
   if (list.error || entry?.error || resume?.error) throw new Error("Diary entries could not be loaded.");
   if (id && !entry?.data) notFound();
@@ -77,7 +79,7 @@ export async function loadDiary(search: DiarySearch, { id, home = false }: { id?
     resumeEntry: resume?.data ?? undefined,
     query,
     page: offset + 1,
-    wallpaper,
+    wallpaper: wallpaper ?? { url: null, hasImage: false, overlay: 80, position: "center", fit: "cover", source: "none", texture: "ruled" } satisfies Wallpaper,
     nextPage: entries.length > pageSize ? href(offset + 2) : undefined,
     previousPage: offset > 0 ? href(offset) : undefined,
   };

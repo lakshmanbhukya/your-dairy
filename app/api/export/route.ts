@@ -4,11 +4,6 @@ export async function GET() {
   const identity = await getIdentity();
   if (!identity) return new Response("Sign in first.", { status: 401 });
   const { supabase, userId } = identity;
-  const { data: preferences, error } = await supabase.from("user_preferences")
-    .select("background_fit,background_position,background_overlay,background_source,paper_texture")
-    .eq("user_id", userId).maybeSingle();
-  if (error) return new Response("The diary could not be exported.", { status: 502 });
-  const envelope = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), preferences });
   const encoder = new TextEncoder();
   const size = 20;
   let cursor: string | undefined;
@@ -18,8 +13,14 @@ export async function GET() {
     if (cursor) query = query.gt("id", cursor);
     return query;
   }
-  const first = await readBatch();
-  if (first.error) return new Response("The diary could not be exported.", { status: 502 });
+  const [{ data: preferences, error }, first] = await Promise.all([
+    supabase.from("user_preferences")
+      .select("background_fit,background_position,background_overlay,background_source,paper_texture")
+      .eq("user_id", userId).maybeSingle(),
+    readBatch(),
+  ]);
+  if (error || first.error) return new Response("The diary could not be exported.", { status: 502 });
+  const envelope = JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), preferences });
 
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
