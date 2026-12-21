@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, useEditorState, type JSONContent } from "@tiptap/react";
 import { TextSelection } from "@tiptap/pm/state";
+import { Node } from "@tiptap/pm/model";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, CircleAlert, CircleCheck, Clock3, Code, Eraser, Italic, Link, List, ListOrdered, Minus, Pencil, Quote, Redo2, Strikethrough, Trash2, Underline, Undo2 } from "lucide-react";
 import { saveEntry, moveEntryToTrash } from "@/app/actions/entries";
 import { diaryExtensions, textAlignments } from "./editor-extensions";
 import { QuickAppearance } from "./quick-appearance";
 import { WritingAssistance } from "./spelling/writing-assistance";
 import { createAutosave, type SaveStatus } from "@/lib/autosave";
-import { validLink } from "@/lib/entry-validation";
+import { validLink } from "@/lib/entry-fields";
 import { wallpaperStyle, wallpaperUrl, type Wallpaper } from "@/lib/wallpaper";
+import { pendingDrafts, type Draft } from "./pending-drafts";
 
 const alignmentTools = {
   left: { label: "Align left", icon: AlignLeft },
@@ -34,21 +35,23 @@ export interface EntryEditorHandle {
   confirmTrash: () => void;
 }
 
-interface Draft { title: string; content: JSONContent }
 const entryDateFormatter = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
-const pendingDrafts = new Map<string, { draft: Draft; revision: number }>();
-export const hasPendingDrafts = () => pendingDrafts.size > 0;
+const wordCounts = new WeakMap<Node, number>();
+
+function contentJSON(content: Draft["content"]): JSONContent {
+  return content instanceof Node ? content.toJSON() : content;
+}
 
 interface EntryEditorProps {
   entry: OpenEntry;
   wallpaper: Wallpaper;
   navigationPending: boolean;
+  onReady: () => void;
   onTrashed: (entry: { id: string; revision: number }) => void;
   ref: Ref<EntryEditorHandle>;
 }
 
-export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, ref }: EntryEditorProps) {
-  const router = useRouter();
+export function EntryEditor({ entry, wallpaper, navigationPending, onReady, onTrashed, ref }: EntryEditorProps) {
   const [recovered] = useState(() => pendingDrafts.get(entry.id));
   const [title, setTitle] = useState(recovered?.draft.title ?? entry.title);
   const [status, setStatus] = useState<SaveStatus>({ kind: "saved" });
@@ -69,7 +72,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
     recovered?.revision ?? entry.revision,
     // ProseMirror's attribute objects can have null prototypes, which Server Actions cannot serialize.
     (next, revision) => saveEntry({
-      ...next, content: structuredClone(next.content), id: entry.id, revision,
+      ...next, content: structuredClone(contentJSON(next.content)), id: entry.id, revision,
     }).then((result) => {
       if ("revision" in result && typeof result.revision === "number") {
         const pending = pendingDrafts.get(entry.id);
@@ -109,8 +112,8 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
       role: "textbox", "aria-multiline": "true", class: "diary-prose",
       spellcheck: "false", autocorrect: "off", "aria-keyshortcuts": "Alt+ArrowDown",
     } },
-    onBeforeCreate: ({ editor }) => editor.setOptions({ content: draft.current.content }),
-    onUpdate: ({ editor }) => stage({ content: editor.getJSON() }),
+    onBeforeCreate: ({ editor }) => editor.setOptions({ content: contentJSON(draft.current.content) }),
+    onUpdate: ({ editor }) => stage({ content: editor.state.doc }),
     // Rebuild the schema and commands if Fast Refresh changes the extensions.
   }, [diaryExtensions]);
   const editorState = useEditorState({
@@ -118,7 +121,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
     // The editor is available before its first transaction updates the hook's snapshot.
     selector: () => ({
       empty: editor?.isEmpty,
-      words: editor?.getText().trim().split(/\s+/).filter(Boolean).length ?? 0,
+      words: editor ? countWords(editor.state.doc, () => editor.getText()) : 0,
       bold: editor?.isActive("bold"), italic: editor?.isActive("italic"),
       underline: editor?.isActive("underline"), strike: editor?.isActive("strike"),
       heading: editor?.isActive("heading") ? Number(editor.getAttributes("heading").level) : 0,
@@ -148,11 +151,9 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
   useEffect(() => {
     if (recovered) autosave.stage(recovered.draft);
   }, [autosave, recovered]);
-
-  const savedRevision = status.kind === "saved" ? autosave.revision() : null;
   useEffect(() => {
-    if (savedRevision !== null && savedRevision !== entry.revision) router.refresh();
-  }, [savedRevision, entry.revision, router]);
+    if (editor && !locked) onReady();
+  }, [editor, locked, onReady]);
 
   useEffect(() => {
     if (lastWallpaper.current === wallpaperImage) return;
@@ -199,7 +200,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
   }
 
   function downloadDraft() {
-    const blob = new Blob([JSON.stringify({ version: 1, ...draft.current, date: entry.entry_date }, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify({ version: 1, ...draft.current, content: contentJSON(draft.current.content), date: entry.entry_date }, null, 2)], { type: "application/json" });
     const href = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = href;
@@ -309,7 +310,7 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
         }}>
         <div className="editor-page" onFocus={(event) => { lastWritingField.current = event.target; }}>
           <textarea ref={titleField} id="diary-entry-title" className="entry-title" aria-label="Entry title" placeholder="Untitled entry"
-            rows={1} value={title} maxLength={200} disabled={locked}
+            rows={1} value={title} maxLength={200} disabled={locked || !editor}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -409,6 +410,14 @@ export function EntryEditor({ entry, wallpaper, navigationPending, onTrashed, re
       </dialog>
     </article>
   );
+}
+
+function countWords(doc: Node, getText: () => string) {
+  const cached = wordCounts.get(doc);
+  if (cached !== undefined) return cached;
+  const words = getText().trim().split(/\s+/).filter(Boolean).length;
+  wordCounts.set(doc, words);
+  return words;
 }
 
 function Tool({ label, icon: Icon, pressed, disabled, run }: {

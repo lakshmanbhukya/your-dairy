@@ -16,11 +16,19 @@ export function createAutosave<T>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let inFlight: Promise<boolean> | undefined;
   let conflicted = false;
+  let status: SaveStatus = { kind: "saved" };
+
+  function updateStatus(next: SaveStatus) {
+    if (status.kind === next.kind && (next.kind !== "error" ||
+        (status.kind === "error" && status.message === next.message))) return;
+    status = next;
+    notify(next);
+  }
 
   async function drain() {
     while (latest && latest.generation !== acknowledged) {
       const snapshot = latest;
-      notify({ kind: "saving" });
+      updateStatus({ kind: "saving" });
       let result: SaveResult;
       try {
         result = await save(snapshot.draft, revision);
@@ -29,17 +37,17 @@ export function createAutosave<T>(
       }
       if ("conflict" in result) {
         conflicted = true;
-        notify({ kind: "conflict" });
+        updateStatus({ kind: "conflict" });
         return false;
       }
       if ("error" in result) {
-        notify({ kind: "error", message: result.error });
+        updateStatus({ kind: "error", message: result.error });
         return false;
       }
       revision = result.revision;
       acknowledged = snapshot.generation;
     }
-    notify({ kind: "saved" });
+    updateStatus({ kind: "saved" });
     return true;
   }
 
@@ -55,7 +63,7 @@ export function createAutosave<T>(
       latest = { draft, generation: ++generation };
       if (conflicted || inFlight) return;
       clearTimeout(timer);
-      notify({ kind: "dirty" });
+      updateStatus({ kind: "dirty" });
       timer = setTimeout(() => { void flush(); }, debounce);
     },
     flush,

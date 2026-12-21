@@ -4,18 +4,24 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useClerk } from "@clerk/nextjs";
 import { DiaryShell, type EntrySummary } from "./diary-shell";
-import { EntryEditor, hasPendingDrafts, type EntryEditorHandle, type OpenEntry } from "./entry-editor";
-import { WallpaperSettings } from "./wallpaper-settings";
+import type { EntryEditorHandle, OpenEntry } from "./entry-editor";
+import { hasPendingDrafts } from "./pending-drafts";
 import { ignoredWords } from "./spelling/preferences";
-import { TrashView } from "./trash-view";
 import { useTrashUndo } from "./trash-undo";
 import type { loadTrash } from "@/lib/diary-data";
 import { createEntry } from "@/app/actions/entries";
 import diaryWriting from "@/app/diary-writing.svg";
-import { localDiaryDate } from "@/lib/entry-validation";
+import { localDiaryDate } from "@/lib/entry-fields";
 import { wallpaperStyle, type Wallpaper } from "@/lib/wallpaper";
+
+const EntryEditor = dynamic(() => import("./entry-editor").then(module => module.EntryEditor), {
+  loading: () => <p role="status" className="workspace-message">Loading entry…</p>,
+});
+const WallpaperSettings = dynamic(() => import("./wallpaper-settings").then(module => module.WallpaperSettings));
+const TrashView = dynamic(() => import("./trash-view").then(module => module.TrashView));
 
 interface WorkspaceProps {
   entries: EntrySummary[];
@@ -43,13 +49,6 @@ export function DiaryWorkspace({ entry, resumeEntry, wallpaper, settings, trash,
   const [transition, startTransition] = useTransition();
   const [message, setMessage] = useState("");
   const emptyDiary = !settings && !trash && !entry && !list.entries.length && !list.query && !list.previousPage;
-
-  useEffect(() => {
-    if (entry && entry.id === newlyCreatedEntryId && !working && !transition) {
-      newlyCreatedEntryId = undefined;
-      document.getElementById("diary-entry-title")?.focus();
-    }
-  }, [entry, working, transition]);
 
   useEffect(() => {
     function warn(event: BeforeUnloadEvent) {
@@ -120,6 +119,12 @@ export function DiaryWorkspace({ entry, resumeEntry, wallpaper, settings, trash,
       {trash ? <TrashView {...trash} /> : settings ? <WallpaperSettings wallpaper={wallpaper} onSaved={() => router.refresh()} /> : (
         <div className="writing-surface">
           {entry ? <EntryEditor key={entry.id} entry={entry} wallpaper={wallpaper} ref={editor} navigationPending={working || transition}
+            onReady={() => {
+              if (entry.id === newlyCreatedEntryId) {
+                newlyCreatedEntryId = undefined;
+                document.getElementById("diary-entry-title")?.focus();
+              }
+            }}
             onTrashed={(trashed) => {
               showUndo(trashed);
               const next = list.entries.find((item) => item.id !== entry.id);

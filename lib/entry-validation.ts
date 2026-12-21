@@ -2,21 +2,13 @@ import { getSchema } from "@tiptap/core";
 import { z } from "zod";
 import { diaryExtensions, textAlignments } from "@/components/diary/editor-extensions";
 import type { Json } from "@/lib/database.types";
+import { validLink } from "./entry-fields";
 
-export const entryId = z.uuid();
-export const diaryDate = z.iso.date();
+export { diaryDate, entryId, literalSearch, localDiaryDate, validLink } from "./entry-fields";
+
 export const emptyDocument = { type: "doc", content: [{ type: "paragraph" }] };
 const editorSchema = getSchema(diaryExtensions);
 const textAlignment = z.enum(textAlignments);
-
-export function validLink(href: unknown) {
-  if (typeof href !== "string") return false;
-  try {
-    return ["http:", "https:", "mailto:"].includes(new URL(href).protocol);
-  } catch {
-    return false;
-  }
-}
 
 export function parseDocument(input: unknown): { content: Json; text: string } {
   const serialized = JSON.stringify(input);
@@ -36,15 +28,4 @@ export function parseDocument(input: unknown): { content: Json; text: string } {
     content: document.toJSON() as Json,
     text: document.textBetween(0, document.content.size, "\n").trim(),
   };
-}
-
-export function localDiaryDate(date = new Date()) {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
-export function literalSearch(value: string) {
-  // PostgreSQL's ***= director treats the remainder of the pattern literally.
-  return JSON.stringify(`***=${value}`);
 }

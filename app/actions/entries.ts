@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { getIdentity } from "@/lib/supabase/server";
 import { diaryDate, emptyDocument, entryId, parseDocument } from "@/lib/entry-validation";
 
@@ -54,6 +55,9 @@ export async function saveEntry(input: unknown) {
     .select("revision").maybeSingle();
   if (error) return { error: "The entry could not be saved. Try again." };
   if (!data) return { conflict: true as const };
+  // Return the current workspace in the mutation response and invalidate
+  // previously visited diary routes, including the resume entry on home.
+  revalidatePath("/(diary)", "layout");
   return { revision: data.revision };
 }
 

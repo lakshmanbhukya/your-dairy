@@ -12,6 +12,7 @@ describe("entry autosave", () => {
     autosave.stage("first");
     await vi.advanceTimersByTimeAsync(400);
     autosave.stage("latest");
+    expect(notify).toHaveBeenCalledExactlyOnceWith({ kind: "dirty" });
     await vi.advanceTimersByTimeAsync(699);
     expect(save).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
